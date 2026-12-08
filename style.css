@@ -1,0 +1,197 @@
+* { box-sizing: border-box; }
+
+/* Long-press callout and text selection do not inherit, so every element
+   the finger can land on has to opt out itself. */
+*, *::before, *::after {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: #f1dcc0;
+  font-family: "Noto Serif TC", "PMingLiU", "Songti TC", Georgia, serif;
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+/* ---------- HUD ---------- */
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  padding:
+    max(14px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+}
+
+#floor {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  text-shadow: 0 0 12px rgba(0, 0, 0, 0.9), 0 1px 2px #000;
+}
+#floor-code {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #ffc98a;
+}
+#floor-name {
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  opacity: 0.7;
+}
+
+#minimap {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  width: 92px;
+  height: 92px;
+  opacity: 0.75;
+}
+
+#toast {
+  position: absolute;
+  top: 26%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 30px;
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  color: #ffd9a8;
+  text-shadow: 0 0 24px rgba(255, 140, 40, 0.55), 0 2px 4px #000;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+#toast.show { opacity: 1; }
+
+#hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: 0.25em;
+  opacity: 0.6;
+  text-shadow: 0 1px 3px #000;
+  transition: opacity 1.2s ease;
+}
+#hint.hidden { opacity: 0; }
+.desktop-only { display: none; }
+
+/* ---------- touch layer + stick ---------- */
+#touch {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+}
+
+#stick,
+#stick i,
+#knob {
+  touch-action: none;
+}
+
+#stick {
+  --size: 132px;
+  position: absolute;
+  /* resting place: portrait = bottom centre (one thumb) */
+  left: 50%;
+  top: calc(100% - 150px - env(safe-area-inset-bottom));
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 205, 150, 0.28);
+  background: radial-gradient(circle, rgba(255, 170, 90, 0.05) 0%, rgba(0, 0, 0, 0.28) 100%);
+  opacity: 0.55;
+  transition: opacity 0.2s ease;
+}
+#stick.active { opacity: 1; }
+
+#stick i {
+  position: absolute;
+  left: 50%;
+  width: 0;
+  height: 0;
+  margin-left: -7px;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  opacity: 0.45;
+}
+#stick .fwd { top: 9px; border-bottom: 9px solid #ffd3a0; }
+#stick .back { bottom: 9px; border-top: 9px solid #ffd3a0; }
+
+#knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 58px;
+  height: 58px;
+  margin: -29px 0 0 -29px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffdcae 0%, #d98a3a 45%, #6b3510 100%);
+  box-shadow: 0 0 18px rgba(255, 150, 60, 0.35), 0 2px 6px rgba(0, 0, 0, 0.6);
+  will-change: transform;
+}
+
+/* landscape: stick rests under the left thumb */
+@media (orientation: landscape) {
+  #stick {
+    left: calc(120px + env(safe-area-inset-left));
+    top: calc(100% - 110px - env(safe-area-inset-bottom));
+  }
+  #hint { bottom: max(10px, env(safe-area-inset-bottom)); }
+}
+
+/* desktop: keyboard first, stick only shows while dragging with the mouse */
+@media (hover: hover) and (pointer: fine) {
+  #stick { opacity: 0; }
+  #stick.active { opacity: 1; }
+  .touch-only { display: none; }
+  .desktop-only { display: inline; }
+}
+
+#loading {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  font-size: 15px;
+  letter-spacing: 0.4em;
+  color: #c79a66;
+  transition: opacity 0.8s ease;
+  touch-action: none;
+}
+#loading.done { opacity: 0; pointer-events: none; }
