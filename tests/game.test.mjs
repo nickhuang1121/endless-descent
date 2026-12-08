@@ -43,6 +43,44 @@ test('exit stair keeps overshoot, speed, and stride when advancing floors', () =
   assert.equal(player.floor, 2);
 });
 
+test('forward run input scales ground speed and returns to walking on the same contact', () => {
+  const game = createGame();
+  game.setMotionSettings({ runGaitSpeed: 6.2485 });
+  game.player.u = 34;
+  for (const [axis, runAmount, state, speed] of [
+    [1, 0, 'WalkForward', MOVEMENT.forwardSpeed],
+    [1, 0.5, 'RunForward', (MOVEMENT.forwardSpeed + MOVEMENT.runSpeed) / 2],
+    [1, 1, 'RunForward', MOVEMENT.runSpeed],
+    [0.8, 0, 'WalkForward', MOVEMENT.forwardSpeed * 0.8],
+    [-1, 1, 'WalkBackward', -MOVEMENT.backwardSpeed],
+  ]) {
+    for (let frame = 0; frame < 90; frame++) game.update({ axis, runAmount }, 1 / 60);
+    assert.equal(game.action.name, state);
+    assert.ok(Math.abs(game.player.speed - speed) < 0.0001);
+  }
+});
+
+test('releasing input blends out the walk while coasting and a light input resumes it', () => {
+  for (const [axis, walk] of [[1, 'WalkForward'], [-1, 'WalkBackward']]) {
+    const { player, action, update } = createGame();
+    player.u = 34;
+    for (let i = 0; i < 60; i++) update(axis, 1 / 60);
+    assert.equal(action.name, walk);
+
+    for (let i = 0; i < 60 && action.name === walk; i++) update(0, 1 / 60);
+    assert.equal(action.name, 'Idle');
+    assert.ok(Math.abs(player.speed) > 0.3 && Math.abs(player.speed) <= 0.4);
+    const startOfCoast = player.u;
+    for (let i = 0; i < 60; i++) update(0, 1 / 60);
+    assert.ok((player.u - startOfCoast) * axis > 0);
+    assert.equal(player.speed, 0);
+
+    for (let i = 0; i < 30; i++) update({ axis: axis * 0.1 }, 1 / 60);
+    assert.ok(Math.abs(player.speed) < 0.4);
+    assert.equal(action.name, walk);
+  }
+});
+
 test('the figure-eight path visits the crossing from different directions', () => {
   const first = frameAt(PATH.CROSS1, {});
   const second = frameAt(PATH.CROSS2, {});

@@ -1,11 +1,10 @@
-import { INPUT } from './config.js';
+import { INPUT } from './config.js?v=v3-run';
 
 // All distances are CSS pixels. A contact commits to at most one action.
 export function createGesture() {
   const pointers = new Set();
   let state = 'idle';
   let startX, startY, startTime, dy, farthest;
-  let axis = 0;
   let attack = false;
   let roll = false;
 
@@ -13,14 +12,13 @@ export function createGesture() {
     pointers.add(id);
     if (pointers.size > 1) {
       state = 'cancelled';
-      axis = 0;
       return;
     }
     state = 'pending';
     startX = x;
     startY = y;
     startTime = now;
-    dy = farthest = axis = 0;
+    dy = farthest = 0;
   }
 
   function classify(now) {
@@ -54,7 +52,6 @@ export function createGesture() {
       }
     }
     classify(now);
-    if (state === 'moving') axis = Math.max(-1, Math.min(1, -dy / INPUT.fullDragPx));
   }
 
   function end(id, x, y, now) {
@@ -69,20 +66,22 @@ export function createGesture() {
   function drop(id) {
     if (!pointers.delete(id)) return;
     state = pointers.size ? 'cancelled' : 'idle';
-    axis = 0;
   }
 
   function reset() {
     pointers.clear();
     state = 'idle';
-    axis = 0;
     attack = roll = false;
   }
 
   function read(now) {
     classify(now);
-    if (state === 'moving') axis = Math.max(-1, Math.min(1, -dy / INPUT.fullDragPx));
-    const command = { axis, guard: state === 'guard', attack, roll };
+    const travel = state === 'moving' ? Math.max(-1, Math.min(1, -dy / INPUT.fullDragPx)) : 0;
+    const axis = travel > 0 ? Math.min(1, travel / INPUT.runThreshold) : travel;
+    // Pointer coordinates can land a fraction of a subpixel above the boundary.
+    const runAmount = travel > INPUT.runThreshold + 1e-6
+      ? (travel - INPUT.runThreshold) / (1 - INPUT.runThreshold) : 0;
+    const command = { axis, runAmount, guard: state === 'guard', attack, roll };
     attack = roll = false;
     return command;
   }

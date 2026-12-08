@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGesture } from '../src/gesture.js';
 
-const idle = { axis: 0, guard: false, attack: false, roll: false };
+const idle = { axis: 0, runAmount: 0, guard: false, attack: false, roll: false };
 const begin = (g) => g.begin(1, 100, 100, 0);
 const move = (g, dy, t) => g.move(1, 100, 100 + dy, t);
 const end = (g, dy, t) => g.end(1, 100, 100 + dy, t);
@@ -62,7 +62,7 @@ test('upward drag advances, cancellation clears it, and secondary touches suppre
   const g = createGesture();
   begin(g);
   move(g, -100, 30);
-  assert.deepEqual(g.read(100), { ...idle, axis: 1 });
+  assert.deepEqual(g.read(100), { ...idle, axis: 1, runAmount: 1 });
   g.reset();
   assert.deepEqual(g.read(110), idle);
   begin(g);
@@ -82,4 +82,21 @@ test('horizontal drag cannot turn into a tap by returning to its starting point'
   g.move(1, 135, 100, 42);
   end(g, 0, 123);
   assert.deepEqual(g.read(124), idle);
+});
+
+test('one forward drag can walk, run past 60 percent, and return to walking', () => {
+  const g = createGesture();
+  g.begin(1, 0, 400, 0);
+  for (const [travel, walk, run] of [
+    [0.3, 0.5, 0], [0.6, 1, 0], [0.601, 1, 0.0025],
+    [0.8, 1, 0.5], [1.1, 1, 1], [0.6, 1, 0], [0.3, 0.5, 0], [-0.5, -0.5, 0],
+  ]) {
+    g.move(1, 0, 400 - 68 * travel, 200);
+    const cmd = g.read(200);
+    assert.ok(Math.abs(cmd.axis - walk) < 1e-8);
+    assert.ok(Math.abs(cmd.runAmount - run) < 1e-8);
+    if (run === 0) assert.equal(cmd.runAmount, 0);
+  }
+  g.end(1, 0, 332, 400);
+  assert.deepEqual(g.read(401), idle);
 });

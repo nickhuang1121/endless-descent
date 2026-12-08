@@ -13,27 +13,40 @@ python3 -m http.server 3000
 | 操作 | 手機（直向與橫向） | 桌面 |
 | --- | --- | --- |
 | 前進／倒退 | 在遊戲畫面向上／下拖曳並按住 | W／S 或 ↑／↓ |
+| 向前跑 | 上滑超過有效行程的 60%，同一根手指拉回 60% 內恢復走路 | 280 毫秒內連按兩次 W，按住第二次跑步，放開停止 |
 | 攻擊／連擊 | 輕點攻擊，每段快收招時再點一下，最多三段 | 滑鼠左鍵攻擊，每段快收招時再按一下，最多三段 |
 | 防禦 | 原地長按，放開解除 | 按住／放開滑鼠右鍵 |
 | 後翻滾 | 快速向下滑 | 空白鍵 |
 
 角色倒退和後翻滾時持續面朝路徑正向。
 
+遊戲左上的「動畫／劍長」面板可搜尋並切換 V3 的 471 段片段，按 IP 和 RM 分組。RM 片段保留姿勢、轉身和垂直動作，預覽時固定平面位置。選「正常遊玩」或收起面板即可恢復操作。劍刃長度可即時調整，劍柄維持固定尺寸，選擇會保存在目前的瀏覽器。
+
 Three.js 隨專案放在 `vendor/`。GitHub Pages 直接發布包含 `index.html`、`style.css`、`src/`、`assets/` 和 `vendor/` 的目錄即可。資源使用相對路徑，支援專案子路徑。
 
-### 在 GitHub Pages 測試 V3 動畫
+### V3 動畫與 GitHub Pages
 
-在 [遊戲頁](https://nickhuang1121.github.io/endless-descent/) 按「載入 V3 動畫」，選擇本機 `素材庫_不要同步git/knight-v3-motion.json`。顯示「V3 · Attack1 已載入」後，待機、前進與倒退、防禦、後翻滾和三段攻擊會切到 V3。出現「可接第 2 段」或「可接第 3 段」時再按一次攻擊。沒有接招時會播放該段的收招。
+手機可直接開啟 [GitHub Pages 試玩版](https://nickhuang1121.github.io/endless-descent/)。遊戲從 `assets/knight.glb` 載入騎士與九個遊戲動作，面板會在選取時讀取同一模型內對應的預覽動作。
 
-瀏覽器直接讀取所選檔案。原始 FBX 與轉接後的 JSON 都留在 Git 忽略的素材庫內。重新整理後可再選一次檔案。動畫來源為 [Game Dev Hero 的 Two Handed Sword Animation V3](https://gamedev-hero.itch.io/two-handed-sword-animation-v3)。
+轉接時會依騎士的大腿和小腿長度重算膝蓋彎曲，讓前腳掌跟隨原始 Mixamo FBX 的位置和旋轉。騎士的靴尖綁在腳趾骨上。遊戲播放待機、走跑和防禦時會取樣靴底，在樓梯上分別對齊左右腳踩到的踏面。
 
-使用 Blender 4.2 以上從已購買並解壓的 Mixamo 檔案重建本機動作檔。macOS 指令如下。
+原始 FBX 與轉接用的中間檔留在本機，發布檔把動作嵌入遊戲角色。[動畫來源](https://gamedev-hero.itch.io/two-handed-sword-animation-v3) · [Game Dev Hero 授權](https://itch.io/blog/1578239/animation-asset-license)
+
+若更新骨架或動畫來源，以 Blender 4.2 以上從 Mixamo 檔案重建網頁使用的動作檔。macOS 指令如下。
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
   --python-exit-code 1 --python scripts/retarget-sword-v3.py -- \
   '素材庫_不要同步git/TwoHandedSwordAnimationV3_Mixamo' assets/knight.glb \
-  '素材庫_不要同步git/knight-v3-motion.json'
+  assets/animations/v3/gameplay.json --library assets/animations/v3/library
+python3 scripts/pack-knight-motion.py assets/knight.glb assets/animations/v3
+```
+
+左手握柄的位置與放手時機取自原版 Unreal 示範，已隨各段網頁動畫匯出。若原版動畫包更新，可先以 .NET 9 重新擷取接觸資料，再執行上方的 Blender 指令。
+
+```sh
+dotnet run --project scripts/ue-support-grip -- \
+  /path/to/TwoHandSwordAnimV3 scripts/v3-support-grip.json
 ```
 
 ## 模組職責
@@ -48,7 +61,7 @@ Three.js 隨專案放在 `vendor/`。GitHub Pages 直接發布包含 `index.html
 | `src/game/path.js` | 定義 8 字型路徑、高度、交叉點及樓層位移，提供座標及正向切線查詢。 |
 | `src/input.js`、`gesture.js` | 鍵盤滑鼠與全螢幕觸控轉接層，輸出共用的移動軸、防禦狀態及攻擊／翻滾指令。 |
 | `src/action-config.js`、`src/game/roll.js` | 管理連擊銜接時機、翻滾距離與根位移取樣曲線。 |
-| `src/view/character.js` | 載入騎士 GLB，依角色狀態播放或混合預設或本機 V3 動畫。 |
+| `src/view/character.js` | 載入騎士 GLB，依遊戲狀態或面板選擇播放 V3 動畫。 |
 | `src/view/camera-collision.js` | 供第三人稱跟隨鏡頭查詢地城遮擋。 |
 | `src/view/world.js`、`camera.js` | 前者管理 WebGL、場景、尺寸及繪圖迴圈，後者計算第三人稱跟隨鏡頭和自動轉向。 |
 | `src/view/dungeon.js`、`materials.js`、`textures.js`、`three.js` | 建立地城網格、火把、光照和程序材質，並透過同一入口載入內附的 Three.js。 |
@@ -56,21 +69,22 @@ Three.js 隨專案放在 `vendor/`。GitHub Pages 直接發布包含 `index.html
 
 每幀由輸入模組提供移動軸，`game.update(command, dt)` 更新玩家狀態，HUD、相機與小地圖再讀取狀態並繪圖。`src/game/` 只依賴純 JavaScript，可在瀏覽器以外執行。玩家狀態包含樓層 `floor`、樓層內的路徑距離 `u`、速度 `speed` 與累計步行距離 `stride`。樓梯切換會保留越過門檻的距離和步行節奏。
 
-## 預設騎士動畫
+## V3 遊戲動畫
 
-| 角色狀態 | GLB 片段的來源與用途 |
+| 角色狀態 | V3 片段的來源與用途 |
 | --- | --- |
-| Idle | `Idle_IP`，循環待機 |
-| WalkForward／WalkBackward | `Walk_Fw_IP`／`Walk_Bw_IP`，依路徑移動速度調整步頻 |
-| Attack | `AttackCombo2_Stage1_Complete_IP`，單次播放，接近收招時可輸入第二段 |
-| Combo | `AttackCombo2_Stage2_Complete_IP`，從第一段銜接，接近收招時可輸入第三段 |
-| Finisher | `AttackCombo1_Stage1_Complete_IP`，第三段專用攻擊，約 1.53 秒 |
-| Guard | 從 `Deflect_IP` 擷取持刀姿勢，按住期間維持 |
-| RollBackward | `Roll_Bw_RM`，1.2 秒。後退距離由核心依曲線更新 `u`，最多 4.67 公尺，到入口為止 |
+| Idle | `Idle1_IP`，循環待機 |
+| WalkForward／WalkBackward | `Walk_Fw_Loopable_IP`／`Walk_Bw_Loopable_IP`，依原始根位移校正循環的幀時間，再按遊戲移動速度調整步頻 |
+| RunForward | `Run_Fw_Loopable_IP`，依跑速調整步頻，走跑切換時對齊著地腳 |
+| Attack | `Attack1_Stage1_IP` 與同段收招 |
+| Combo | `Attack1_Stage2_IP` 與同段收招 |
+| Finisher | `Attack1_Stage3_IP` |
+| Guard | `Defense_Start_IP` 接上循環的 `Defense_Idle_IP` |
+| RollBackward | `Roll_Bw_RM`。後退距離由核心依 V3 曲線更新 `u`，最多 4.67 公尺，到入口為止 |
 
-中世紀騎士的模型與貼圖來自提供的 GLB。騎士網格綁定到遊戲的 65 骨骨架，八段動畫和右手武器收錄於 `assets/knight.glb`。 騎士腿部沿用原始網格的輪廓，骨盆以下的腿骨關節對齊原始盔甲。靴面、護脛與護膝的硬質區域由對應骨骼帶動，混合權重集中在踝部和膝部的接合處。
+中世紀騎士網格綁定到遊戲現有的 65 骨骨架，雙手手甲會跟隨十指彎曲。`assets/knight.glb` 包含網格、骨架、右手武器掛點與 V3 遊戲動作資料。
 
-刀固定在右手掛點，雙手靠近握柄時會微調刀的朝向。第三人稱鏡頭以地城實際幾何查詢遮擋，靠近石柱及樓梯會縮短鏡距，離開後平滑拉遠。
+試玩用的佔位劍對齊原版示範角色右手的 `Weapon` 掛點。劍尖與護手方向取自 `SM_Sword`，左手依每格握點做雙節手臂 IK，原動畫放手時解除修正。第三人稱鏡頭以地城實際幾何查詢遮擋，靠近石柱及樓梯會縮短鏡距，離開後平滑拉遠。
 
 舊版武士的驗收圖涵蓋棚拍、原版對照、動作及遊戲內視角。[六角度棚拍](docs/art/samurai-studio.jpg) · [P1 與 P1.1 對照](docs/art/samurai-comparison.jpg) · [動作取樣](docs/art/samurai-motion.jpg) · [地城實機畫面](docs/art/samurai-gameplay.jpg)
 

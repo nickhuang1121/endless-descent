@@ -1,6 +1,4 @@
-import { ACTION, ROLL_CURVE } from '../action-config.js';
-
-export function rollProgress(seconds, curve = ROLL_CURVE, duration = ACTION.rollSeconds) {
+export function rollProgress(seconds, curve, duration) {
   const last = curve.length - 1;
   const sample = Math.min(1, Math.max(0, seconds / duration)) * last;
   const left = Math.floor(sample);

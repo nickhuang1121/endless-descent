@@ -1,8 +1,8 @@
-import { ACTION, ROLL_CURVE } from '../action-config.js';
+import { ACTION } from '../action-config.js?v=v3-walk';
 import { MOVEMENT, PROGRESSION } from '../config.js';
 import { advanceFloor } from './floor.js';
-import { movePlayer } from './movement.js';
-import { rollProgress } from './roll.js?v=sword-v3';
+import { movePlayer } from './movement.js?v=v3-run';
+import { rollProgress } from './roll.js?v=v3-library';
 
 function attackStages(settings) {
   return {
@@ -16,8 +16,7 @@ export function createGame() {
   const player = { u: MOVEMENT.start, speed: 0, floor: PROGRESSION.firstFloor, stride: 0 };
   const action = { name: 'Idle', time: 0 };
   let settings = ACTION;
-  let stages = attackStages(settings);
-  let curve = ROLL_CURVE;
+  let stages;
   let comboBuffered = false;
 
   function enter(name) {
@@ -29,12 +28,11 @@ export function createGame() {
   function setMotionSettings(profile) {
     settings = { ...ACTION, ...profile };
     stages = attackStages(settings);
-    curve = profile.rollCurve;
     enter('Idle');
     player.speed = 0;
   }
 
-  function canChain(stage = stages[action.name]) {
+  function canChain(stage = stages?.[action.name]) {
     return Boolean(stage?.next &&
       action.time >= stage.join - settings.comboLeadSeconds &&
       action.time <= stage.join + settings.comboGraceSeconds);
@@ -43,11 +41,11 @@ export function createGame() {
   function update(command, dt) {
     // Numeric input remains supported for callers that only simulate walking.
     const axis = typeof command === 'number' ? command : command.axis;
-    const guard = command.guard;
-    let stage = stages[action.name];
+    const guard = stages && command.guard;
+    let stage = stages?.[action.name];
     const rolling = action.name === 'RollBackward';
 
-    if (!stage && !rolling) {
+    if (stages && !stage && !rolling) {
       if (command.roll) enter('RollBackward');
       else if (guard && action.name !== 'Guard') enter('Guard');
       else if (!guard && command.attack) {
@@ -76,6 +74,7 @@ export function createGame() {
       const duration = stage?.duration ?? settings.rollSeconds;
       const end = Math.min(action.time + remaining, duration);
       if (action.name === 'RollBackward') {
+        const curve = settings.rollCurve;
         const distance = settings.rollDistance *
           (rollProgress(end, curve, duration) - rollProgress(action.time, curve, duration));
         player.u = Math.max(MOVEMENT.min, player.u - distance);
@@ -90,10 +89,13 @@ export function createGame() {
       if (action.name !== 'Guard') enter('Guard');
       player.speed = 0;
     } else {
-      movePlayer(player, axis, remaining);
+      const runAmount = axis > 0 && settings.runGaitSpeed ? Math.min(1, Math.max(0, command.runAmount || 0)) : 0;
+      movePlayer(player, axis, remaining, runAmount);
       advanceFloor(player);
-      const next = player.speed > settings.walkThreshold ? 'WalkForward' :
-        player.speed < -settings.walkThreshold && player.u > MOVEMENT.min ? 'WalkBackward' : 'Idle';
+      const threshold = axis === 0 ? settings.walkReleaseThreshold : settings.walkThreshold;
+      const forward = runAmount > 0 ? 'RunForward' : 'WalkForward';
+      const next = player.speed > threshold ? forward :
+        player.speed < -threshold && player.u > MOVEMENT.min ? 'WalkBackward' : 'Idle';
       if (next !== action.name) enter(next);
     }
     action.time += remaining;

@@ -1,8 +1,10 @@
-import { createGesture } from './gesture.js';
+import { INPUT } from './config.js?v=v3-run';
+import { createGesture } from './gesture.js?v=v3-run';
 
 const FORWARD = new Set(['KeyW', 'ArrowUp']);
 const BACK = new Set(['KeyS', 'ArrowDown']);
 const isMouse = (event) => event.pointerType === 'mouse';
+const isEditing = target => target.closest?.('input, textarea, select, [contenteditable="true"]');
 
 function attachTouch(layer) {
   const gesture = createGesture();
@@ -29,10 +31,14 @@ function attachDesktop(layer) {
   let guard = false;
   let attack = false;
   let roll = false;
+  let lastWDown = -Infinity;
+  let running = false;
 
   function reset() {
     keys.clear();
     guard = attack = roll = false;
+    lastWDown = -Infinity;
+    running = false;
   }
 
   // Pointer Events report the middle of a multi-button chord as pointermove.
@@ -57,10 +63,19 @@ function attachDesktop(layer) {
 
   window.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
-    if (event.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    if (isEditing(event.target)) return;
     if (event.code === 'Space' && event.target.closest?.('button')) return;
     if (FORWARD.has(event.code) || BACK.has(event.code)) {
-      keys.add(event.code);
+      if (!event.repeat && !keys.has(event.code)) {
+        keys.add(event.code);
+        if (event.code === 'KeyW' && !keys.has('KeyS') && !keys.has('ArrowDown')) {
+          running = event.timeStamp - lastWDown <= INPUT.runDoubleTapMs;
+          lastWDown = running ? -Infinity : event.timeStamp;
+        } else {
+          lastWDown = -Infinity;
+          if (BACK.has(event.code)) running = false;
+        }
+      }
     } else if (event.code === 'Space') {
       if (!event.repeat) roll = true;
     } else {
@@ -68,14 +83,18 @@ function attachDesktop(layer) {
     }
     event.preventDefault();
   });
-  window.addEventListener('keyup', (event) => keys.delete(event.code));
+  window.addEventListener('keyup', (event) => {
+    keys.delete(event.code);
+    if (event.code === 'KeyW') running = false;
+  });
+  window.addEventListener('focusin', (event) => { if (isEditing(event.target)) reset(); });
 
   return {
     reset,
     read() {
       const forward = keys.has('KeyW') || keys.has('ArrowUp');
       const back = keys.has('KeyS') || keys.has('ArrowDown');
-      const command = { axis: Number(forward) - Number(back), guard, attack, roll };
+      const command = { axis: Number(forward) - Number(back), runAmount: Number(running), guard, attack, roll };
       attack = roll = false;
       return command;
     },
@@ -94,7 +113,8 @@ export function createInput({ layer }) {
     read() {
       const a = desktop.read();
       const b = touch.read(performance.now());
-      return { axis: a.axis || b.axis, guard: a.guard || b.guard,
+      const movement = a.axis ? a : b;
+      return { axis: movement.axis, runAmount: movement.runAmount, guard: a.guard || b.guard,
         attack: a.attack || b.attack, roll: a.roll || b.roll };
     },
   };

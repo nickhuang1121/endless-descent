@@ -18,6 +18,7 @@ export const MOVEMENT = {
   start: 1.5,
   min: 1.2, // the way back up is sealed
   forwardSpeed: 2.25,
+  runSpeed: 5.2,
   backwardSpeed: 1.55,
   stairFactor: 0.72,
   acceleration: 9,
@@ -71,6 +72,8 @@ export const INPUT = {
   tapSlopPx: 12,
   dragPx: 16,
   fullDragPx: 68,
+  runThreshold: 0.6,
+  runDoubleTapMs: 280,
   rollPx: 56,
   rollWindowMs: 170,
   rollSpeedPxMs: 0.65,
@@ -81,7 +84,5 @@ export const MAX_FRAME_SECONDS = 0.05;
 
 export const CHARACTER = {
   actionBlendSeconds: 0.13,
-  forwardGaitSpeed: 1.57,
-  backwardGaitSpeed: 1.15,
   maxGaitRate: 1.65,
 };

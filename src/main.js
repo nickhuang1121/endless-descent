@@ -1,11 +1,12 @@
 import { DISPLAY, DUNGEON, MAX_FRAME_SECONDS } from './config.js';
-import { createGame } from './game/game.js?v=sword-v3';
+import { createGame } from './game/game.js?v=v3-run';
 import { PATH } from './game/path.js';
-import { createInput } from './input.js?v=sword-v3';
+import { createInput } from './input.js?v=v3-run';
 import { createHud } from './ui/hud.js';
 import { createMinimap } from './ui/minimap.js';
+import { createPreviewBoard } from './ui/preview-board.js?v=v3-pages';
 import { createCameraRig } from './view/camera.js?v=sword-v3';
-import { loadCharacter } from './view/character.js?v=sword-v3';
+import { loadCharacter } from './view/character.js?v=v3-pages';
 import { createWorldView } from './view/world.js';
 
 const $ = (id) => document.getElementById(id);
@@ -34,30 +35,46 @@ async function start() {
   const motionButton = $('motion-open');
   const motionFile = $('motion-file');
   const motionStatus = $('motion-status');
-  motionButton.disabled = false;
+  const previewControls = $('preview-controls');
+  let motionReady = false;
+
+  async function loadMotion(file, missingMessage) {
+    motionButton.disabled = true;
+    motionStatus.textContent = '讀取 V3 動畫中…';
+    try {
+      const settings = await character.loadSwordV3(file);
+      game.setMotionSettings(settings);
+      previewBoard.reset();
+      motionReady = true;
+      previewControls.disabled = false;
+      $('preview-run').disabled = !settings.runGaitSpeed;
+      motionStatus.textContent = settings.runGaitSpeed ? 'V3 · 9 段動畫已載入' : 'V3 · 8 段動畫已載入（缺少跑步）';
+    } catch (error) {
+      motionStatus.textContent = missingMessage;
+      console.warn('V3 motion pack could not be loaded', error.message);
+    } finally {
+      motionButton.disabled = false;
+    }
+  }
+
   motionButton.addEventListener('click', () => {
     motionButton.blur();
     motionFile.click();
   });
-  motionFile.addEventListener('change', async () => {
+  motionFile.addEventListener('change', () => {
     const file = motionFile.files[0];
     motionFile.value = '';
     if (!file) return;
-    motionButton.disabled = true;
-    motionStatus.textContent = '讀取動畫中…';
-    try {
-      const settings = await character.loadSwordV3(file);
-      game.setMotionSettings(settings);
-      motionStatus.textContent = 'V3 · Attack1 已載入';
-    } catch (error) {
-      motionStatus.textContent = '請選擇 knight-v3-motion.json';
-      console.warn('Local motion pack could not be loaded', error.message);
-    } finally {
-      motionButton.disabled = false;
-    }
+    loadMotion(file, '請選擇有效的 knight-v3-motion.json');
   });
 
   const input = createInput({ layer: $('touch') });
+  const previewBoard = createPreviewBoard({
+    board: $('preview-board'), animation: $('preview-animation'),
+    replay: $('preview-replay'), blade: $('preview-blade'), bladeValue: $('preview-blade-value'),
+    search: $('preview-search'), ip: $('preview-ip'), rm: $('preview-rm'),
+    status: $('preview-library-status'), openLibrary: $('preview-library-open'), libraryFiles: $('preview-library-files'),
+  }, character);
   hud.update(player.floor, 0);
   const drawMinimap = createMinimap($('minimap'));
   const comboCue = $('combo-cue');
@@ -66,15 +83,16 @@ async function start() {
   view.start((elapsed) => {
     const dt = Math.min(elapsed, MAX_FRAME_SECONDS);
     const command = input.read();
-    game.update(command, dt);
-    hud.update(player.floor, command.axis || command.guard || command.attack || command.roll);
-    const nextStrike = game.nextStrike;
+    const preview = motionReady ? previewBoard.sample(dt) : null;
+    if (motionReady && !preview) game.update(command, dt);
+    hud.update(player.floor, motionReady && (preview || command.axis || command.guard || command.attack || command.roll) ? 1 : 0);
+    const nextStrike = motionReady && !preview ? game.nextStrike : 0;
     if (nextStrike !== previousStrike) {
       comboCue.textContent = nextStrike ? `可接第 ${nextStrike} 段` : '';
       previousStrike = nextStrike;
     }
     cameraRig.update(player, dt);
-    character.update(player, game.action, dt, cameraRig);
+    character.update(player, preview ?? game.action, dt, cameraRig, Boolean(preview));
     drawMinimap(player.u);
     view.render(dt);
   });
@@ -90,6 +108,8 @@ async function start() {
     PATH,
     CFG: DUNGEON,
   };
+
+  await loadMotion(null, 'V3 動畫載入失敗，可手動選擇檔案');
 }
 
 // Let the loading text paint before generating the level.
