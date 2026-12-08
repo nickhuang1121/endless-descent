@@ -1,6 +1,6 @@
 # Endless Descent 無限地城
 
-以第一或第三人稱操作黑暗地城中的武士。玩家沿路徑前進或後退，攝影機會自動轉向。走到出口樓梯中段時，遊戲會將玩家移到下一層樓梯的對應位置。
+以第一或第三人稱操作黑暗地城中的中世紀騎士。玩家沿路徑前進或後退，攝影機會自動轉向。走到出口樓梯中段時，遊戲會將玩家移到下一層樓梯的對應位置。
 
 ## 啟動與操作
 
@@ -34,7 +34,7 @@ Three.js 隨專案放在 `vendor/`。GitHub Pages 直接發布包含 `index.html
 | `src/game/path.js` | 定義 8 字型路徑、高度、交叉點及樓層位移，提供座標及正向切線查詢。 |
 | `src/input.js`、`gesture.js` | 鍵盤滑鼠與全螢幕觸控轉接層，輸出共用的移動軸、防禦狀態及攻擊／翻滾指令。 |
 | `src/action-config.js`、`src/game/roll.js` | 管理連擊銜接時機、翻滾距離與根位移取樣曲線。 |
-| `src/view/character.js` | 載入整合後的武士 GLB，依角色狀態播放或混合動畫，控制第一人稱可見部件。 |
+| `src/view/character.js` | 載入整合後的騎士 GLB，依角色狀態播放或混合動畫，控制第一人稱可見部件。 |
 | `src/view/camera-collision.js` | 供第三人稱跟隨鏡頭查詢地城遮擋。 |
 | `src/view/world.js`、`camera.js` | 前者管理 WebGL、場景、尺寸及繪圖迴圈；後者根據玩家狀態計算視角、自動轉向和行走晃動。 |
 | `src/view/dungeon.js`、`materials.js`、`textures.js`、`three.js` | 建立地城網格、火把、光照和程序材質，並透過同一入口載入內附的 Three.js。 |
@@ -42,7 +42,7 @@ Three.js 隨專案放在 `vendor/`。GitHub Pages 直接發布包含 `index.html
 
 每幀由輸入模組提供移動軸，`game.update(command, dt)` 更新玩家狀態，HUD、相機與小地圖再讀取狀態並繪圖。`src/game/` 只依賴純 JavaScript，可在瀏覽器以外執行。玩家狀態包含樓層 `floor`、樓層內的路徑距離 `u`、速度 `speed` 與累計步行距離 `stride`。樓梯切換會保留越過門檻的距離和步行節奏。
 
-## 武士動畫
+## 騎士動畫
 
 | 角色狀態 | GLB 片段的來源與用途 |
 | --- | --- |
@@ -54,11 +54,11 @@ Three.js 隨專案放在 `vendor/`。GitHub Pages 直接發布包含 `index.html
 | Guard | 從 `Deflect_IP` 擷取持刀姿勢，按住期間維持 |
 | RollBackward | `Roll_Bw_RM`，1.2 秒。後退距離由核心依曲線更新 `u`，最多 4.67 公尺，到入口為止 |
 
-P1.1 武士使用 65 骨骨架與八段動畫。全身含刀共 58,794 個三角形。頭盔、肩甲與七片裙甲以重疊曲面構成，靛灰褲褶從腰側收進脛甲。黑漆鐵、織物與皮革使用各自的紋理和粗糙度。
+中世紀騎士的模型與貼圖來自提供的 GLB。騎士網格綁定到遊戲的 65 骨骨架，八段動畫和右手武器收錄於 `assets/knight.glb`。
 
 刀固定在右手掛點，雙手靠近握柄時會微調刀的朝向。第一人稱使用同一副手臂與刀，翻滾時鏡頭僅小幅下沉。第三人稱以地城實際幾何預先建立碰撞查詢，靠近石柱及樓梯會縮短鏡距，離開後平滑拉遠。
 
-角色驗收圖涵蓋棚拍、原版對照、動作及遊戲內視角。[六角度棚拍](docs/art/samurai-studio.jpg) · [P1 與 P1.1 對照](docs/art/samurai-comparison.jpg) · [動作取樣](docs/art/samurai-motion.jpg) · [地城實機畫面](docs/art/samurai-gameplay.jpg)
+舊版武士的驗收圖涵蓋棚拍、原版對照、動作及遊戲內視角。[六角度棚拍](docs/art/samurai-studio.jpg) · [P1 與 P1.1 對照](docs/art/samurai-comparison.jpg) · [動作取樣](docs/art/samurai-motion.jpg) · [地城實機畫面](docs/art/samurai-gameplay.jpg)
 
 地城中只有玩家動作與動畫表現。攻擊判定、角色數值及敵人屬於後續階段。開發時以 `window.__descent` 查看路徑距離、樓層、角色狀態與相機。
 

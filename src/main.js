@@ -36,8 +36,8 @@ async function start() {
   try {
     character = await loadCharacter(view.scene);
   } catch (error) {
-    $('loading').textContent = '武士模型載入失敗，請重新整理頁面。';
-    console.error('Samurai asset could not be loaded', error);
+    $('loading').textContent = '騎士模型載入失敗，請重新整理頁面。';
+    console.error('Knight asset could not be loaded', error);
     return;
   }
 

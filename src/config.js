@@ -92,7 +92,5 @@ export const CHARACTER = {
   backwardGaitSpeed: 1.15,
   maxGaitRate: 1.65,
   rollFramingLift: 0.14,
-  sleeveDrop: 0.58,
-  sleevePullback: 0.34,
   firstPersonOffset: { x: 0.14, y: -0.06, z: 0.72 },
 };

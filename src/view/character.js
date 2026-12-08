@@ -4,7 +4,7 @@ import { CHARACTER } from '../config.js';
 import { ACTION } from '../action-config.js';
 import { pathFrame } from '../game/path.js';
 
-const modelUrl = new URL('../../assets/samurai.glb', import.meta.url);
+const modelUrl = new URL('../../assets/knight.glb', import.meta.url);
 const loops = new Set(['Idle', 'WalkForward', 'WalkBackward']);
 const states = [...loops, 'Guard', 'Attack', 'Combo', 'Finisher', 'RollBackward'];
 
@@ -13,7 +13,7 @@ function createMotionController(rig, clips) {
   const tracks = new Map();
   for (const name of states) {
     const clip = THREE.AnimationClip.findByName(clips, name);
-    if (!clip) throw new Error(`Missing samurai animation: ${name}`);
+    if (!clip) throw new Error(`Missing knight animation: ${name}`);
     const action = mixer.clipAction(clip);
     if (!loops.has(name)) {
       action.setLoop(THREE.LoopOnce, 1);
@@ -70,35 +70,17 @@ function addTorchLighting(anchor) {
   anchor.add(skylight, key, key.target, rim, rim.target);
 }
 
-// A real shoulder sits behind the first-person camera. Preserve the animated
-// wrists and fingers, bringing the proximal sleeves below the near view edge.
-// Skin weights feather the offset through the elbow into the unchanged glove.
-function frameSleeves(mesh, firstPersonWeight) {
-  const upper = mesh.skeleton.bones.map(bone => /^(Left|Right)(Shoulder|Arm)$/.test(bone.name));
-  const { skinIndex, skinWeight } = mesh.geometry.attributes;
-  const influence = new Float32Array(skinIndex.count);
-  let used = false;
-  for (let i = 0; i < skinIndex.count; i++) {
-    for (let j = 0; j < skinIndex.itemSize; j++) {
-      if (upper[skinIndex.getComponent(i, j)]) influence[i] += skinWeight.getComponent(i, j);
-    }
-    if (influence[i] > 0) used = true;
-  }
-  if (!used) return;
-  mesh.geometry.setAttribute('sleeveWeight', new THREE.BufferAttribute(influence, 1));
+function frameForearms(mesh, firstPersonWeight) {
   const material = mesh.material.clone();
   material.onBeforeCompile = shader => {
     shader.uniforms.firstPersonWeight = firstPersonWeight;
-    shader.uniforms.sleeveOffset = { value: new THREE.Vector2(
-      -CHARACTER.sleeveDrop, CHARACTER.sleevePullback,
-    ) };
     shader.vertexShader = `
-      attribute float sleeveWeight;
       uniform float firstPersonWeight;
-      uniform vec2 sleeveOffset;
     ` + shader.vertexShader.replace('#include <project_vertex>', `
       #include <project_vertex>
-      mvPosition.yz += sleeveOffset * (sleeveWeight * firstPersonWeight);
+      // Move the open elbow edge below the camera while preserving the grip.
+      float elbow = 1.0 - smoothstep(0.43, 0.64, abs(position.x));
+      mvPosition.y -= 0.42 * elbow * firstPersonWeight;
       gl_Position = projectionMatrix * mvPosition;
     `);
   };
@@ -115,7 +97,7 @@ function firstPersonPart(mesh) {
 export async function loadCharacter(scene) {
   const { scene: rig, animations } = await new GLTFLoader().loadAsync(modelUrl.href);
   const object = new THREE.Group();
-  object.name = 'Samurai';
+  object.name = 'Knight';
   const presentation = new THREE.Group();
   object.add(presentation);
   presentation.add(rig);
@@ -127,7 +109,7 @@ export async function loadCharacter(scene) {
     // frustum culling to a bounding sphere measured in a different pose.
     part.frustumCulled = false;
     if (!firstPersonPart(part)) thirdPersonParts.push(part);
-    else if (part.isSkinnedMesh) frameSleeves(part, firstPersonWeight);
+    else if (part.isSkinnedMesh) frameForearms(part, firstPersonWeight);
   });
   const motion = createMotionController(rig, animations);
   addTorchLighting(object);
