@@ -3,8 +3,11 @@
 export const ACTION = {
   attackSeconds: 38 / 30,
   comboJoinSeconds: 21 / 30,
+  comboLeadSeconds: 0.2,
   comboGraceSeconds: 0.13,
   comboSeconds: 44 / 30,
+  finisherJoinSeconds: 41 / 30,
+  finisherSeconds: 46 / 30,
   rollSeconds: 36 / 30,
   rollDistance: 4.67,
   walkThreshold: 0.06,

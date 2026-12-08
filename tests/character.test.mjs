@@ -11,7 +11,7 @@ const tap = { ...held, attack: true };
 const roll = { ...held, roll: true };
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} ≠ ${b}`);
 
-test('a single tap finishes recovery and rapid taps branch once without resetting the swing', () => {
+test('a single tap finishes recovery and a second tap branches without resetting the swing', () => {
   const game = createGame();
   game.update(tap, 0.05);
   game.update(held, 0.8);
@@ -23,15 +23,48 @@ test('a single tap finishes recovery and rapid taps branch once without resettin
   assert.equal(game.action.name, 'Idle');
 
   game.update(tap, 0.05);
-  for (let i = 0; i < 12; i++) game.update(tap, 0.05);
+  for (let i = 0; i < 12; i++) game.update(held, 0.05);
   close(game.action.time, 0.65);
   assert.equal(game.action.name, 'Attack');
   game.update(tap, 0.1);
   assert.equal(game.action.name, 'Combo');
   close(game.action.time, 0.75 - ACTION.comboJoinSeconds);
-  game.update(tap, ACTION.comboSeconds);
+  game.update(held, ACTION.comboSeconds);
   assert.equal(game.action.name, 'Idle');
   close(game.player.u, MOVEMENT.start);
+});
+
+test('each follow-up needs a tap near the current strike’s join point', () => {
+  const game = createGame();
+  game.update(tap, ACTION.comboJoinSeconds - 0.1);
+  game.update(tap, 0.02);
+  game.update(tap, 0.1);
+  assert.equal(game.action.name, 'Combo');
+  close(game.action.time, 0.02);
+
+  game.update(tap, ACTION.finisherJoinSeconds - 0.12);
+  assert.equal(game.action.name, 'Combo');
+  game.update(tap, 0.15);
+  assert.equal(game.action.name, 'Finisher');
+  close(game.action.time, 0.05);
+  game.update(tap, ACTION.finisherSeconds - 0.1);
+  assert.equal(game.action.name, 'Finisher');
+  game.update(held, 0.06);
+  assert.equal(game.action.name, 'Idle');
+});
+
+test('early taps expire and each strike closes its own combo window', () => {
+  const game = createGame();
+  game.update(tap, 0.05);
+  game.update(tap, ACTION.attackSeconds);
+  assert.equal(game.action.name, 'Idle');
+
+  game.update(tap, ACTION.comboJoinSeconds + 0.05);
+  game.update(tap, 0.05);
+  assert.equal(game.action.name, 'Combo');
+  close(game.action.time, 0.05);
+  game.update(tap, ACTION.comboSeconds);
+  assert.equal(game.action.name, 'Idle');
 });
 
 test('guard holds through a tap, releases into walking and is resumed after a roll', () => {

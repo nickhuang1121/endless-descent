@@ -6,7 +6,7 @@ import { pathFrame } from '../game/path.js';
 
 const modelUrl = new URL('../../assets/samurai.glb', import.meta.url);
 const loops = new Set(['Idle', 'WalkForward', 'WalkBackward']);
-const states = [...loops, 'Guard', 'Attack', 'Combo', 'RollBackward'];
+const states = [...loops, 'Guard', 'Attack', 'Combo', 'Finisher', 'RollBackward'];
 
 function createMotionController(rig, clips) {
   const mixer = new THREE.AnimationMixer(rig);

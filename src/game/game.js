@@ -4,6 +4,12 @@ import { advanceFloor } from './floor.js';
 import { movePlayer } from './movement.js';
 import { rollProgress } from './roll.js';
 
+const attackStages = {
+  Attack: { duration: ACTION.attackSeconds, join: ACTION.comboJoinSeconds, next: 'Combo' },
+  Combo: { duration: ACTION.comboSeconds, join: ACTION.finisherJoinSeconds, next: 'Finisher' },
+  Finisher: { duration: ACTION.finisherSeconds },
+};
+
 export function createGame() {
   const player = { u: MOVEMENT.start, speed: 0, floor: PROGRESSION.firstFloor, stride: 0 };
   const action = { name: 'Idle', time: 0 };
@@ -19,34 +25,38 @@ export function createGame() {
     // Numeric input remains supported for callers that only simulate walking.
     const axis = typeof command === 'number' ? command : command.axis;
     const guard = command.guard;
-    const timed = action.name === 'RollBackward' || action.name === 'Attack' || action.name === 'Combo';
+    let stage = attackStages[action.name];
+    const rolling = action.name === 'RollBackward';
 
-    if (!timed) {
+    if (!stage && !rolling) {
       if (command.roll) enter('RollBackward');
       else if (guard && action.name !== 'Guard') enter('Guard');
-      else if (!guard && command.attack) enter('Attack');
-    } else if (action.name === 'Attack' && command.attack &&
-               action.time <= ACTION.comboJoinSeconds + ACTION.comboGraceSeconds) {
+      else if (!guard && command.attack) {
+        enter('Attack');
+        stage = attackStages.Attack;
+      }
+    } else if (stage?.next && command.attack &&
+               action.time >= stage.join - ACTION.comboLeadSeconds &&
+               action.time <= stage.join + ACTION.comboGraceSeconds) {
       comboBuffered = true;
     }
 
     let remaining = dt;
-    if (action.name === 'Attack' || action.name === 'Combo' || action.name === 'RollBackward') {
-      // These actions own movement until their sampled clip finishes. Carry
-      // fractional frames over the combo splice and back into locomotion.
+    if (stage || action.name === 'RollBackward') {
+      // Carry elapsed time across buffered strikes and back into locomotion.
       player.speed = 0;
-      if (action.name === 'Attack' && comboBuffered) {
-        const beforeJoin = Math.max(0, ACTION.comboJoinSeconds - action.time);
+      if (stage?.next && comboBuffered) {
+        const beforeJoin = Math.max(0, stage.join - action.time);
         if (remaining < beforeJoin) {
           action.time += remaining;
           return;
         }
         remaining -= beforeJoin;
-        enter('Combo');
+        enter(stage.next);
+        stage = attackStages[action.name];
       }
 
-      const duration = action.name === 'Attack' ? ACTION.attackSeconds :
-        action.name === 'Combo' ? ACTION.comboSeconds : ACTION.rollSeconds;
+      const duration = stage?.duration ?? ACTION.rollSeconds;
       const end = Math.min(action.time + remaining, duration);
       if (action.name === 'RollBackward') {
         const distance = ACTION.rollDistance * (rollProgress(end) - rollProgress(action.time));
