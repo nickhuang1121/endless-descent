@@ -8,8 +8,9 @@
 // The rest of the screen is intentionally left free for the combat gestures
 // (tap = attack, hold = guard, swipe down = roll) that come later.
 
-const RADIUS = 56;      // px the knob can travel
-const DEADZONE = 0.14;
+import { INPUT } from './config.js';
+
+const { radius: RADIUS, deadzone: DEADZONE, landscapeZone, portraitZone } = INPUT;
 
 export function createInput({ layer, stick, knob }) {
   const keys = new Set();
@@ -19,7 +20,7 @@ export function createInput({ layer, stick, knob }) {
 
   const inZone = (x, y) => {
     const w = window.innerWidth, h = window.innerHeight;
-    return w > h ? x < w * 0.5 : y > h * 0.4;
+    return w > h ? x < w * landscapeZone : y > h * portraitZone;
   };
 
   const release = () => {

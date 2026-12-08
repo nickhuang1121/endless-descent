@@ -2,10 +2,11 @@
 // Everything is generated in "path space": a point is given as
 // (distance along the corridor, sideways offset, height) and placed with frameAt().
 import * as THREE from './three.js';
-import { CFG, PATH, ENTRY, frameAt, isEntry } from './path.js';
+import { DUNGEON } from '../config.js';
+import { PATH, ENTRY, frameAt, isEntry } from '../game/path.js';
 import { createStoneMaterial, createFlameMaterial, createEmberMaterial } from './materials.js';
 
-const { W, HC, STAIR_RUN, STAIR_RISE, STEPS, STAIR_W, STAIR_H, PILLAR_W, PILLAR_D, SPRING, BAY } = CFG;
+const { W, HC, STAIR_RUN, STAIR_RISE, STEPS, STAIR_W, STAIR_H, PILLAR_W, PILLAR_D, SPRING, BAY } = DUNGEON;
 const HW = W / 2;
 
 // ---- geometry accumulator ---------------------------------------------------
@@ -365,7 +366,7 @@ export function buildDungeon(theme, shared, textures, pixelScale) {
  */
 function bake(geos, torches) {
   const RANGE = 15, R2 = RANGE * RANGE, D0 = 1.05 * 1.05;   // D0: how tight the pool of light is
-  const T = PATH.FLOOR_SHIFT, H = CFG.STAIR_RISE;
+  const T = PATH.FLOOR_SHIFT, H = DUNGEON.STAIR_RISE;
   const slab = (y) => Math.floor((y + 0.75) / H);
 
   // The world is a stack of identical floors, so a vertex near the stairs is also lit
