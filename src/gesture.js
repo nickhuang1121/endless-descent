@@ -1,0 +1,91 @@
+import { INPUT } from './config.js';
+
+// All distances are CSS pixels. A contact commits to at most one action.
+export function createGesture() {
+  const pointers = new Set();
+  let state = 'idle';
+  let startX, startY, startTime, dy, farthest;
+  let axis = 0;
+  let attack = false;
+  let roll = false;
+
+  function begin(id, x, y, now) {
+    pointers.add(id);
+    if (pointers.size > 1) {
+      state = 'cancelled';
+      axis = 0;
+      return;
+    }
+    state = 'pending';
+    startX = x;
+    startY = y;
+    startTime = now;
+    dy = farthest = axis = 0;
+  }
+
+  function classify(now) {
+    if (state !== 'pending') return;
+    if (farthest <= INPUT.tapSlopPx && now - startTime >= INPUT.holdMs) {
+      state = 'guard';
+    } else if (dy >= INPUT.dragPx && now - startTime > INPUT.rollWindowMs) {
+      state = 'moving';
+    }
+  }
+
+  function move(id, x, y, now) {
+    if (!pointers.has(id) || (state !== 'pending' && state !== 'moving')) return;
+    const dx = x - startX;
+    dy = y - startY;
+    const duration = now - startTime;
+    farthest = Math.max(farthest, Math.hypot(dx, dy));
+    const vertical = Math.abs(dy) >= INPUT.verticalBias * Math.abs(dx);
+    if (state === 'pending' && farthest >= INPUT.dragPx && !vertical) {
+      state = 'cancelled';
+      return;
+    }
+    if (state === 'pending' && vertical && Math.abs(dy) >= INPUT.dragPx) {
+      const quickDown = dy > 0 && duration <= INPUT.rollWindowMs &&
+        dy >= INPUT.rollSpeedPxMs * duration;
+      if (quickDown && dy >= INPUT.rollPx) {
+        state = 'rolled';
+        roll = true;
+      } else if (!quickDown) {
+        state = 'moving';
+      }
+    }
+    classify(now);
+    if (state === 'moving') axis = Math.max(-1, Math.min(1, -dy / INPUT.fullDragPx));
+  }
+
+  function end(id, x, y, now) {
+    if (!pointers.has(id)) return;
+    move(id, x, y, now);
+    if (state === 'pending' && farthest <= INPUT.tapSlopPx && now - startTime < INPUT.holdMs) {
+      attack = true;
+    }
+    drop(id);
+  }
+
+  function drop(id) {
+    if (!pointers.delete(id)) return;
+    state = pointers.size ? 'cancelled' : 'idle';
+    axis = 0;
+  }
+
+  function reset() {
+    pointers.clear();
+    state = 'idle';
+    axis = 0;
+    attack = roll = false;
+  }
+
+  function read(now) {
+    classify(now);
+    if (state === 'moving') axis = Math.max(-1, Math.min(1, -dy / INPUT.fullDragPx));
+    const command = { axis, guard: state === 'guard', attack, roll };
+    attack = roll = false;
+    return command;
+  }
+
+  return { begin, move, end, drop, reset, read };
+}

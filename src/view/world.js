@@ -25,6 +25,7 @@ export function createWorldView(canvas, cameraRig, onWebGLError) {
   const textures = createStoneTextures(renderer, coarse ? DISPLAY.touchTextureSize : DISPLAY.desktopTextureSize);
   const dungeon = buildDungeon(theme, shared, textures, 1);
   scene.add(dungeon.group);
+  cameraRig.setCollision(dungeon.cameraCollision);
 
   function resize() {
     const { innerWidth: width, innerHeight: height, devicePixelRatio } = window;

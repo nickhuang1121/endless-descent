@@ -1,6 +1,7 @@
 // Builds the one and only map: corridor, pillars, arches, stairs, torches.
 // Everything is generated in "path space": a point is given as
 // (distance along the corridor, sideways offset, height) and placed with frameAt().
+import { createCameraCollision } from './camera-collision.js';
 import * as THREE from './three.js';
 import { DUNGEON } from '../config.js';
 import { PATH, ENTRY, frameAt, isEntry } from '../game/path.js';
@@ -322,6 +323,8 @@ export function buildDungeon(theme, shared, textures, pixelScale) {
     group.add(below);
   }
 
+  const cameraCollision = createCameraCollision(group.children);
+
   // flames: every torch, plus the entry-chunk torches again one floor down
   const flames = [];
   for (const t of torches) {
@@ -355,6 +358,7 @@ export function buildDungeon(theme, shared, textures, pixelScale) {
 
   return {
     group,
+    cameraCollision,
     torchCount: torches.length,
     setPixelScale: (v) => { emberMat.uniforms.uPx.value = v; },
   };

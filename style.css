@@ -108,80 +108,42 @@ html, body {
 #hint.hidden { opacity: 0; }
 .desktop-only { display: none; }
 
-/* ---------- touch layer + stick ---------- */
 #touch {
   position: fixed;
   inset: 0;
   touch-action: none;
 }
 
-#stick,
-#stick i,
-#knob {
-  touch-action: none;
-}
+#hud { z-index: 1; }
+#floor, #minimap { pointer-events: auto; }
 
-#stick {
-  --size: 132px;
+#view-toggle {
   position: absolute;
-  /* resting place: portrait = bottom centre (one thumb) */
-  left: 50%;
-  top: calc(100% - 150px - env(safe-area-inset-bottom));
-  width: var(--size);
-  height: var(--size);
-  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
-  border-radius: 50%;
-  border: 1.5px solid rgba(255, 205, 150, 0.28);
-  background: radial-gradient(circle, rgba(255, 170, 90, 0.05) 0%, rgba(0, 0, 0, 0.28) 100%);
-  opacity: 0.55;
-  transition: opacity 0.2s ease;
+  top: calc(max(14px, env(safe-area-inset-top)) + 96px);
+  right: max(16px, env(safe-area-inset-right));
+  min-height: 44px;
+  min-width: 92px;
+  padding: 6px 10px;
+  border: 1px solid #886741;
+  border-radius: 4px;
+  background: rgba(22, 17, 13, 0.87);
+  color: #ffe3bf;
+  font: inherit;
+  font-size: 14px;
+  letter-spacing: .08em;
+  cursor: pointer;
+  pointer-events: auto;
 }
-#stick.active { opacity: 1; }
+#view-toggle:focus-visible { outline: 2px solid #ffc98a; outline-offset: 3px; }
+#hint { line-height: 1.7; padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); }
 
-#stick i {
-  position: absolute;
-  left: 50%;
-  width: 0;
-  height: 0;
-  margin-left: -7px;
-  border-left: 7px solid transparent;
-  border-right: 7px solid transparent;
-  opacity: 0.45;
-}
-#stick .fwd { top: 9px; border-bottom: 9px solid #ffd3a0; }
-#stick .back { bottom: 9px; border-top: 9px solid #ffd3a0; }
-
-#knob {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 58px;
-  height: 58px;
-  margin: -29px 0 0 -29px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffdcae 0%, #d98a3a 45%, #6b3510 100%);
-  box-shadow: 0 0 18px rgba(255, 150, 60, 0.35), 0 2px 6px rgba(0, 0, 0, 0.6);
-  will-change: transform;
-}
-
-/* landscape: stick rests under the left thumb */
-@media (orientation: landscape) {
-  #stick {
-    left: calc(120px + env(safe-area-inset-left));
-    top: calc(100% - 110px - env(safe-area-inset-bottom));
-  }
-  #hint { bottom: max(10px, env(safe-area-inset-bottom)); }
-}
-
-/* desktop: keyboard first, stick only shows while dragging with the mouse */
 @media (hover: hover) and (pointer: fine) {
-  #stick { opacity: 0; }
-  #stick.active { opacity: 1; }
   .touch-only { display: none; }
   .desktop-only { display: inline; }
 }
 
 #loading {
+  z-index: 2;
   position: fixed;
   inset: 0;
   display: flex;

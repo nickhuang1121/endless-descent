@@ -17,8 +17,8 @@ export const DUNGEON = {
 export const MOVEMENT = {
   start: 1.5,
   min: 1.2, // the way back up is sealed
-  forwardSpeed: 5.2,
-  backwardSpeed: 3.0,
+  forwardSpeed: 2.25,
+  backwardSpeed: 1.55,
   stairFactor: 0.72,
   acceleration: 9,
   stopSpeed: 0.01,
@@ -36,12 +36,24 @@ export const CAMERA = {
   turnSmoothing: 7,
   strideLength: 0.8,
   bob: 0.045,
+  rollDip: 0.16,
   sway: 0.025,
   minVerticalFov: 62,
   maxVerticalFov: 86,
   horizontalHalfFov: 46,
   near: 0.08,
   far: 160,
+  thirdDistance: 3.05,
+  thirdHeight: 2.03,
+  thirdPivotHeight: 1.1,
+  thirdLookAhead: 1.15,
+  thirdLookHeight: 1.24,
+  shoulderOffset: 0.26,
+  switchSmoothing: 8,
+  boomRecovery: 5,
+  collisionRadius: 0.2,
+  collisionCell: 0.2,
+  fullBodyClearance: 0.55,
 };
 
 export const DISPLAY = {
@@ -62,10 +74,25 @@ export const MINIMAP = {
 };
 
 export const INPUT = {
-  radius: 56,
-  deadzone: 0.14,
-  landscapeZone: 0.5,
-  portraitZone: 0.4,
+  holdMs: 300,
+  tapSlopPx: 12,
+  dragPx: 16,
+  fullDragPx: 68,
+  rollPx: 56,
+  rollWindowMs: 170,
+  rollSpeedPxMs: 0.65,
+  verticalBias: 1.2,
 };
 
 export const MAX_FRAME_SECONDS = 0.05;
+
+export const CHARACTER = {
+  actionBlendSeconds: 0.13,
+  forwardGaitSpeed: 1.57,
+  backwardGaitSpeed: 1.15,
+  maxGaitRate: 1.65,
+  rollFramingLift: 0.14,
+  sleeveDrop: 0.58,
+  sleevePullback: 0.34,
+  firstPersonOffset: { x: 0.14, y: -0.06, z: 0.72 },
+};

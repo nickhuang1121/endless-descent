@@ -18,17 +18,17 @@
       <span id="floor-name">地下 1 層</span>
     </div>
     <canvas id="minimap" width="220" height="220"></canvas>
+    <button id="view-toggle" type="button" aria-label="第三人稱視角" aria-pressed="false" aria-keyshortcuts="V" title="切換第一／第三人稱視角（V）">
+      <span id="view-label">第一人稱</span>
+    </button>
     <div id="toast"></div>
     <div id="hint">
-      <span class="touch-only">上推前進・下拉後退</span>
-      <span class="desktop-only">W / S 或 ↑ / ↓ 移動</span>
+      <span class="touch-only">輕點攻擊 · 長按防禦<br>上下拖曳移動 · 快速下滑後滾</span>
+      <span class="desktop-only">W / S 移動 · 左鍵攻擊 · 右鍵防禦 · 空白鍵後滾</span>
     </div>
   </div>
 
-  <!-- receives all pointer input; the stick is only a visual -->
-  <div id="touch">
-    <div id="stick"><i class="fwd"></i><i class="back"></i><div id="knob"></div></div>
-  </div>
+  <div id="touch"></div>
 
   <div id="loading">生成地城中…</div>
 

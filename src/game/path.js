@@ -125,11 +125,20 @@ const _f = {};
  * path simply continues into the next (stacked) floor.
  */
 export function pathPoint(u, out) {
+  pathFrame(u, _f);
+  out.x = _f.x;
+  out.y = _f.y;
+  out.z = _f.z;
+  return out;
+}
+
+/** Walking line and positive tangent, including the visible next-floor entry. */
+export function pathFrame(u, out) {
   let k = 0;
   while (u > PATH.FLOOR_LEN) { u -= PATH.FLOOR_LEN; k++; }
-  frameAt(Math.max(u, 0), _f);
-  out.x = _f.x + k * PATH.FLOOR_SHIFT.x;
-  out.y = _f.y + k * PATH.FLOOR_SHIFT.y;
-  out.z = _f.z + k * PATH.FLOOR_SHIFT.z;
+  frameAt(Math.max(u, 0), out);
+  out.x += k * PATH.FLOOR_SHIFT.x;
+  out.y += k * PATH.FLOOR_SHIFT.y;
+  out.z += k * PATH.FLOOR_SHIFT.z;
   return out;
 }
