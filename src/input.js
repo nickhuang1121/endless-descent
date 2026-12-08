@@ -1,4 +1,3 @@
-import { INPUT } from './config.js';
 import { createGesture } from './gesture.js';
 
 const FORWARD = new Set(['KeyW', 'ArrowUp']);
@@ -25,7 +24,7 @@ function attachTouch(layer) {
   return gesture;
 }
 
-function attachDesktop(layer, toggleView) {
+function attachDesktop(layer) {
   const keys = new Set();
   let guard = false;
   let attack = false;
@@ -64,8 +63,6 @@ function attachDesktop(layer, toggleView) {
       keys.add(event.code);
     } else if (event.code === 'Space') {
       if (!event.repeat) roll = true;
-    } else if (event.code === 'KeyV') {
-      if (!event.repeat) toggleView();
     } else {
       return;
     }
@@ -85,34 +82,9 @@ function attachDesktop(layer, toggleView) {
   };
 }
 
-export function createInput({ layer, toggleView }) {
+export function createInput({ layer }) {
   const touch = attachTouch(layer);
-  const desktop = attachDesktop(layer, toggleView);
-  const button = document.getElementById('view-toggle');
-  let touchPress;
-  let handledTouch = false;
-  button.addEventListener('pointerdown', (event) => {
-    handledTouch = false;
-    touchPress = event.pointerType === 'touch' && event.isPrimary ?
-      { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
-  });
-  button.addEventListener('pointercancel', () => { touchPress = null; });
-  button.addEventListener('pointerup', (event) => {
-    if (event.pointerType !== 'touch') return;
-    // Some mobile browsers suppress the compatibility click after a swipe.
-    handledTouch = true;
-    if (touchPress?.id === event.pointerId &&
-        Math.hypot(event.clientX - touchPress.x, event.clientY - touchPress.y) <= INPUT.tapSlopPx) {
-      toggleView();
-      button.blur();
-    }
-    touchPress = null;
-  });
-  button.addEventListener('click', (event) => {
-    if (handledTouch && event.detail > 0) return;
-    toggleView();
-    if (event.detail > 0) button.blur();
-  });
+  const desktop = attachDesktop(layer);
   layer.addEventListener('contextmenu', (event) => event.preventDefault());
   const reset = () => { touch.reset(); desktop.reset(); };
   window.addEventListener('blur', reset);

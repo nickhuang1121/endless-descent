@@ -117,10 +117,7 @@ html, body {
 #hud { z-index: 1; }
 #floor, #minimap { pointer-events: auto; }
 
-#view-toggle {
-  position: absolute;
-  top: calc(max(14px, env(safe-area-inset-top)) + 96px);
-  right: max(16px, env(safe-area-inset-right));
+#motion-open {
   min-height: 44px;
   min-width: 92px;
   padding: 6px 10px;
@@ -134,7 +131,30 @@ html, body {
   cursor: pointer;
   pointer-events: auto;
 }
-#view-toggle:focus-visible { outline: 2px solid #ffc98a; outline-offset: 3px; }
+#motion-picker {
+  position: absolute;
+  top: calc(max(14px, env(safe-area-inset-top)) + 96px);
+  right: max(16px, env(safe-area-inset-right));
+  text-align: right;
+}
+#motion-open:disabled { opacity: 0.65; cursor: default; }
+#motion-open:focus-visible { outline: 2px solid #ffc98a; outline-offset: 3px; }
+#motion-status {
+  margin-top: 5px;
+  color: #ffc98a;
+  font-size: 12px;
+  text-shadow: 0 1px 3px #000;
+}
+#combo-cue {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 49px);
+  text-align: center;
+  color: #ffcf92;
+  font-size: 15px;
+  text-shadow: 0 1px 5px #000;
+}
 #hint { line-height: 1.7; padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); }
 
 @media (hover: hover) and (pointer: fine) {

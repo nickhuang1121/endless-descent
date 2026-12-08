@@ -30,14 +30,8 @@ export const PROGRESSION = {
 };
 
 export const CAMERA = {
-  eyeHeight: 1.65,
   lookAhead: 3.2,
-  lookDown: 0.12,
   turnSmoothing: 7,
-  strideLength: 0.8,
-  bob: 0.045,
-  rollDip: 0.16,
-  sway: 0.025,
   minVerticalFov: 62,
   maxVerticalFov: 86,
   horizontalHalfFov: 46,
@@ -49,7 +43,6 @@ export const CAMERA = {
   thirdLookAhead: 1.15,
   thirdLookHeight: 1.24,
   shoulderOffset: 0.26,
-  switchSmoothing: 8,
   boomRecovery: 5,
   collisionRadius: 0.2,
   collisionCell: 0.2,
@@ -91,6 +84,4 @@ export const CHARACTER = {
   forwardGaitSpeed: 1.57,
   backwardGaitSpeed: 1.15,
   maxGaitRate: 1.65,
-  rollFramingLift: 0.14,
-  firstPersonOffset: { x: 0.14, y: -0.06, z: 0.72 },
 };

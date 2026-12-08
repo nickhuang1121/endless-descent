@@ -67,6 +67,34 @@ test('early taps expire and each strike closes its own combo window', () => {
   assert.equal(game.action.name, 'Idle');
 });
 
+test('a loaded motion profile sets combo timing, roll timing and roll progress', () => {
+  const game = createGame();
+  const profile = {
+    attackSeconds: 0.9, comboJoinSeconds: 0.45,
+    comboSeconds: 1.1, finisherJoinSeconds: 0.6,
+    finisherSeconds: 0.8, rollSeconds: 0.75, rollCurve: [0, 0.8, 1],
+  };
+  game.setMotionSettings(profile);
+  game.update(tap, 0.4);
+  assert.equal(game.nextStrike, 2);
+  game.update(tap, 0.08);
+  assert.equal(game.action.name, 'Combo');
+  close(game.action.time, 0.03);
+  game.update(held, 0.52);
+  assert.equal(game.nextStrike, 3);
+  game.update(tap, 0.08);
+  assert.equal(game.action.name, 'Finisher');
+  game.update(held, 0.8);
+  assert.equal(game.action.name, 'Idle');
+
+  game.player.u = 20;
+  game.update(roll, profile.rollSeconds / 2);
+  close(game.player.u, 20 - ACTION.rollDistance * 0.8);
+  game.update(held, profile.rollSeconds / 2);
+  assert.equal(game.action.name, 'Idle');
+  close(game.player.u, 20 - ACTION.rollDistance);
+});
+
 test('guard holds through a tap, releases into walking and is resumed after a roll', () => {
   const game = createGame();
   const guard = { ...held, axis: 1, guard: true };

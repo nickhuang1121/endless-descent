@@ -1,68 +1,40 @@
 import * as THREE from './three.js';
-import { ACTION } from '../action-config.js';
-import { CAMERA, MOVEMENT } from '../config.js';
+import { CAMERA } from '../config.js';
 import { pathPoint } from '../game/path.js';
 
-export function createCameraRig(initialMode = 'first') {
+export function createCameraRig() {
   const camera = new THREE.PerspectiveCamera(CAMERA.minVerticalFov, 1, CAMERA.near, CAMERA.far);
   const P = new THREE.Vector3(), Q = new THREE.Vector3();
   const eye = new THREE.Vector3(), target = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0), RIGHT = new THREE.Vector3();
   const look = new THREE.Matrix4(), aim = new THREE.Quaternion();
   const rear = new THREE.Vector3(), pivot = new THREE.Vector3(), boom = new THREE.Vector3();
-  const thirdTarget = new THREE.Vector3();
-  let mode = initialMode === 'third' ? 'third' : 'first';
-  let blend = mode === 'third' ? 1 : 0;
   let boomLength = Infinity;
   let clearance = 0;
   let collision;
-  function setMode(next) {
-    mode = next === 'third' ? 'third' : 'first';
-    return mode;
-  }
 
   let cameraReady = false;
 
-  function update(player, dt, action) {
-    const goal = mode === 'third' ? 1 : 0;
-    blend = THREE.MathUtils.damp(blend, goal, CAMERA.switchSmoothing, dt);
-    if (Math.abs(blend - goal) < 0.001) blend = goal;
+  function update(player, dt) {
     pathPoint(player.u, P);
     pathPoint(player.u + CAMERA.lookAhead, Q);
-    const pace = Math.min(1, Math.abs(player.speed) / MOVEMENT.forwardSpeed);
-    const phase = (player.stride / CAMERA.strideLength) * Math.PI;
-    eye.set(P.x, P.y + CAMERA.eyeHeight + Math.abs(Math.sin(phase)) * -CAMERA.bob * pace, P.z);
-    if (action?.name === 'RollBackward') {
-      const tilt = Math.sin(Math.PI * Math.min(1, action.time / ACTION.rollSeconds));
-      eye.y -= CAMERA.rollDip * tilt * tilt;
-    }
-    target.set(Q.x, Q.y + CAMERA.eyeHeight - CAMERA.lookDown, Q.z);
-
     RIGHT.subVectors(Q, P).cross(UP).normalize();
-    eye.addScaledVector(RIGHT, Math.sin(phase) * CAMERA.sway * pace);
-    if (blend > 0) {
-      // The orbit follows the same corridor behind the player, including its
-      // stair grade. It remains behind them when their speed changes sign.
-      pathPoint(Math.max(0, player.u - CAMERA.thirdDistance), rear);
-      rear.y += CAMERA.thirdHeight;
-      rear.addScaledVector(RIGHT, CAMERA.shoulderOffset);
-      pathPoint(player.u + CAMERA.thirdLookAhead, thirdTarget);
-      thirdTarget.y += CAMERA.thirdLookHeight;
-      target.lerp(thirdTarget, blend);
 
-      pivot.copy(P);
-      pivot.y += CAMERA.thirdPivotHeight;
-      pivot.lerp(eye, 1 - blend);
-      boom.copy(rear).lerp(eye, 1 - blend).sub(pivot);
-      const distance = boom.length();
-      if (distance > 0) boom.divideScalar(distance);
-      const safe = collision ? collision.safeDistance(pivot, boom, distance) : distance;
-      // Retract immediately for clearance; damp extension after an obstruction.
-      boomLength = safe < boomLength ? safe : THREE.MathUtils.damp(boomLength, safe, CAMERA.boomRecovery, dt);
-      eye.copy(pivot).addScaledVector(boom, boomLength);
-    } else {
-      boomLength = Infinity;
-    }
+    // Follow the path behind the player even when their speed changes sign.
+    pathPoint(Math.max(0, player.u - CAMERA.thirdDistance), rear);
+    rear.y += CAMERA.thirdHeight;
+    rear.addScaledVector(RIGHT, CAMERA.shoulderOffset);
+    pathPoint(player.u + CAMERA.thirdLookAhead, target);
+    target.y += CAMERA.thirdLookHeight;
+    pivot.copy(P);
+    pivot.y += CAMERA.thirdPivotHeight;
+    boom.copy(rear).sub(pivot);
+    const distance = boom.length();
+    boom.normalize();
+    const safe = collision ? collision.safeDistance(pivot, boom, distance) : distance;
+    // Retract immediately for clearance and ease back out after an obstruction.
+    boomLength = safe < boomLength ? safe : THREE.MathUtils.damp(boomLength, safe, CAMERA.boomRecovery, dt);
+    eye.copy(pivot).addScaledVector(boom, boomLength);
     clearance = Math.hypot(eye.x - P.x, eye.z - P.z);
     look.lookAt(eye, target, UP);
     aim.setFromRotationMatrix(look);
@@ -84,11 +56,8 @@ export function createCameraRig(initialMode = 'first') {
   }
 
   return {
-    camera, update, resize, setMode,
+    camera, update, resize,
     setCollision(value) { collision = value; },
-    toggleMode() { return setMode(mode === 'first' ? 'third' : 'first'); },
-    get mode() { return mode; },
-    get thirdPersonBlend() { return blend; },
     get showFullBody() { return clearance > CAMERA.fullBodyClearance; },
   };
 }

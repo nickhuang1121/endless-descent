@@ -1,14 +1,14 @@
 import * as THREE from './three.js';
 import { GLTFLoader } from '../../vendor/addons/loaders/GLTFLoader.js';
 import { CHARACTER } from '../config.js';
-import { ACTION } from '../action-config.js';
 import { pathFrame } from '../game/path.js';
+import { readSwordV3 } from './sword-v3.js';
 
 const modelUrl = new URL('../../assets/knight.glb', import.meta.url);
 const loops = new Set(['Idle', 'WalkForward', 'WalkBackward']);
 const states = [...loops, 'Guard', 'Attack', 'Combo', 'Finisher', 'RollBackward'];
 
-function createMotionController(rig, clips) {
+function createMotionController(rig, clips, settings = CHARACTER) {
   const mixer = new THREE.AnimationMixer(rig);
   const tracks = new Map();
   for (const name of states) {
@@ -47,18 +47,27 @@ function createMotionController(rig, clips) {
     }
 
     if (state.name === 'WalkForward' || state.name === 'WalkBackward') {
-      const gaitSpeed = state.name === 'WalkForward' ? CHARACTER.forwardGaitSpeed : CHARACTER.backwardGaitSpeed;
+      const gaitSpeed = state.name === 'WalkForward' ? settings.forwardGaitSpeed : settings.backwardGaitSpeed;
       track.action.setEffectiveTimeScale(Math.min(Math.abs(speed) / gaitSpeed, CHARACTER.maxGaitRate));
     } else if (!loops.has(state.name)) {
       // The simulation owns attack windows and the roll curve. Sample these clips
       // at its elapsed time, even when the tab resumes or a late combo is queued.
       track.action.paused = true;
-      track.action.time = Math.min(state.time, track.action.getClip().duration);
+      const duration = track.action.getClip().duration;
+      const loopStart = state.name === 'Guard' && settings.guardLoopStart;
+      track.action.time = loopStart && state.time >= loopStart ?
+        loopStart + (state.time - loopStart) % (duration - loopStart) : Math.min(state.time, duration);
     }
     mixer.update(dt);
   }
 
-  return { mixer, update };
+  return {
+    update,
+    dispose() {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(rig);
+    },
+  };
 }
 
 function addTorchLighting(anchor) {
@@ -70,75 +79,37 @@ function addTorchLighting(anchor) {
   anchor.add(skylight, key, key.target, rim, rim.target);
 }
 
-function frameForearms(mesh, firstPersonWeight) {
-  const material = mesh.material.clone();
-  material.onBeforeCompile = shader => {
-    shader.uniforms.firstPersonWeight = firstPersonWeight;
-    shader.vertexShader = `
-      uniform float firstPersonWeight;
-    ` + shader.vertexShader.replace('#include <project_vertex>', `
-      #include <project_vertex>
-      // Move the open elbow edge below the camera while preserving the grip.
-      float elbow = 1.0 - smoothstep(0.43, 0.64, abs(position.x));
-      mvPosition.y -= 0.42 * elbow * firstPersonWeight;
-      gl_Position = projectionMatrix * mvPosition;
-    `);
-  };
-  mesh.material = material;
-}
-
-function firstPersonPart(mesh) {
-  for (let part = mesh; part; part = part.parent) {
-    if (part.name.startsWith('FP_')) return true;
-  }
-  return false;
-}
-
 export async function loadCharacter(scene) {
   const { scene: rig, animations } = await new GLTFLoader().loadAsync(modelUrl.href);
   const object = new THREE.Group();
   object.name = 'Knight';
-  const presentation = new THREE.Group();
-  object.add(presentation);
-  presentation.add(rig);
-  const thirdPersonParts = [];
-  const firstPersonWeight = { value: 0 };
+  object.add(rig);
+  rig.getObjectByName('FP_KnightArms').visible = false;
   rig.traverse((part) => {
     if (!part.isMesh) return;
     // These few animated parts always surround the camera target. Avoid binding
     // frustum culling to a bounding sphere measured in a different pose.
     part.frustumCulled = false;
-    if (!firstPersonPart(part)) thirdPersonParts.push(part);
-    else if (part.isSkinnedMesh) frameForearms(part, firstPersonWeight);
   });
-  const motion = createMotionController(rig, animations);
+  let motion = createMotionController(rig, animations);
   addTorchLighting(object);
   scene.add(object);
 
   const frame = {};
-  const ahead = {};
-  let fullBody;
   return {
     object,
-    mixer: motion.mixer,
+    async loadSwordV3(file) {
+      const { animations: clips, settings } = await readSwordV3(file, rig, states);
+      const nextMotion = createMotionController(rig, clips, settings);
+      motion.dispose();
+      motion = nextMotion;
+      return settings;
+    },
     update(player, action, dt, cameraRig) {
       pathFrame(player.u, frame);
       object.position.set(frame.x, frame.y, frame.z);
       object.rotation.y = Math.atan2(frame.tx, frame.tz);
-      if (fullBody !== cameraRig.showFullBody) {
-        fullBody = cameraRig.showFullBody;
-        for (const part of thirdPersonParts) part.visible = fullBody;
-      }
-      // Both views sample one skeleton. A local framing offset brings the guard
-      // and hands into view without binding the camera to the animated head.
-      const fp = 1 - cameraRig.thirdPersonBlend;
-      firstPersonWeight.value = fp;
-      const offset = CHARACTER.firstPersonOffset;
-      const forward = offset.z * fp;
-      pathFrame(player.u + forward, ahead);
-      const rollPhase = action.name === 'RollBackward' ? Math.min(1, action.time / ACTION.rollSeconds) : 0;
-      const lift = CHARACTER.rollFramingLift * Math.sin(Math.PI * rollPhase) ** 2;
-      presentation.position.set(offset.x * fp, (offset.y + lift) * fp + ahead.y - frame.y, forward);
+      object.visible = cameraRig.showFullBody;
       motion.update(action, player.speed, dt);
     },
   };

@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Endless Descent 無限地城</title>
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=sword-v3">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -18,10 +18,13 @@
       <span id="floor-name">地下 1 層</span>
     </div>
     <canvas id="minimap" width="220" height="220"></canvas>
-    <button id="view-toggle" type="button" aria-label="第三人稱視角" aria-pressed="false" aria-keyshortcuts="V" title="切換第一／第三人稱視角（V）">
-      <span id="view-label">第一人稱</span>
-    </button>
+    <div id="motion-picker">
+      <button id="motion-open" type="button" title="從本機開啟 knight-v3-motion.json" disabled>載入 V3 動畫</button>
+      <input id="motion-file" type="file" accept=".json,application/json" aria-label="選擇本機 V3 動畫檔" hidden>
+      <div id="motion-status" role="status"></div>
+    </div>
     <div id="toast"></div>
+    <div id="combo-cue"></div>
     <div id="hint">
       <span class="touch-only">輕點攻擊 · 長按防禦<br>上下拖曳移動 · 快速下滑後滾</span>
       <span class="desktop-only">W / S 移動 · 左鍵攻擊 · 右鍵防禦 · 空白鍵後滾</span>
@@ -32,6 +35,6 @@
 
   <div id="loading">生成地城中…</div>
 
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/main.js?v=sword-v3"></script>
 </body>
 </html>

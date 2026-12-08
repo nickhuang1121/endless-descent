@@ -1,24 +1,14 @@
-import { CAMERA, DISPLAY, DUNGEON, MAX_FRAME_SECONDS } from './config.js';
-import { createGame } from './game/game.js';
+import { DISPLAY, DUNGEON, MAX_FRAME_SECONDS } from './config.js';
+import { createGame } from './game/game.js?v=sword-v3';
 import { PATH } from './game/path.js';
-import { createInput } from './input.js';
+import { createInput } from './input.js?v=sword-v3';
 import { createHud } from './ui/hud.js';
 import { createMinimap } from './ui/minimap.js';
-import { createCameraRig } from './view/camera.js';
-import { loadCharacter } from './view/character.js';
+import { createCameraRig } from './view/camera.js?v=sword-v3';
+import { loadCharacter } from './view/character.js?v=sword-v3';
 import { createWorldView } from './view/world.js';
 
 const $ = (id) => document.getElementById(id);
-
-const viewPreference = 'endless-descent.view';
-
-function initialView() {
-  try {
-    return localStorage.getItem(viewPreference) === 'third' ? 'third' : 'first';
-  } catch {
-    return 'first';
-  }
-}
 
 async function start() {
   const game = createGame();
@@ -30,7 +20,7 @@ async function start() {
     hint: $('hint'),
     loading: $('loading'),
   });
-  const cameraRig = createCameraRig(initialView());
+  const cameraRig = createCameraRig();
   const view = createWorldView($('scene'), cameraRig, hud.showWebGLError);
   let character;
   try {
@@ -41,31 +31,49 @@ async function start() {
     return;
   }
 
-  function updateViewButton() {
-    const third = cameraRig.mode === 'third';
-    $('view-toggle').setAttribute('aria-pressed', String(third));
-    $('view-label').textContent = third ? '第三人稱' : '第一人稱';
-  }
-  function toggleView() {
-    const mode = cameraRig.toggleMode();
-    updateViewButton();
+  const motionButton = $('motion-open');
+  const motionFile = $('motion-file');
+  const motionStatus = $('motion-status');
+  motionButton.disabled = false;
+  motionButton.addEventListener('click', () => {
+    motionButton.blur();
+    motionFile.click();
+  });
+  motionFile.addEventListener('change', async () => {
+    const file = motionFile.files[0];
+    motionFile.value = '';
+    if (!file) return;
+    motionButton.disabled = true;
+    motionStatus.textContent = '讀取動畫中…';
     try {
-      localStorage.setItem(viewPreference, mode);
-    } catch {
-      // The current session still supports both views when storage is unavailable.
+      const settings = await character.loadSwordV3(file);
+      game.setMotionSettings(settings);
+      motionStatus.textContent = 'V3 · Attack1 已載入';
+    } catch (error) {
+      motionStatus.textContent = '請選擇 knight-v3-motion.json';
+      console.warn('Local motion pack could not be loaded', error.message);
+    } finally {
+      motionButton.disabled = false;
     }
-  }
-  updateViewButton();
-  const input = createInput({ layer: $('touch'), toggleView });
+  });
+
+  const input = createInput({ layer: $('touch') });
   hud.update(player.floor, 0);
   const drawMinimap = createMinimap($('minimap'));
+  const comboCue = $('combo-cue');
+  let previousStrike = 0;
 
   view.start((elapsed) => {
     const dt = Math.min(elapsed, MAX_FRAME_SECONDS);
     const command = input.read();
     game.update(command, dt);
     hud.update(player.floor, command.axis || command.guard || command.attack || command.roll);
-    cameraRig.update(player, dt, game.action);
+    const nextStrike = game.nextStrike;
+    if (nextStrike !== previousStrike) {
+      comboCue.textContent = nextStrike ? `可接第 ${nextStrike} 段` : '';
+      previousStrike = nextStrike;
+    }
+    cameraRig.update(player, dt);
     character.update(player, game.action, dt, cameraRig);
     drawMinimap(player.u);
     view.render(dt);
@@ -80,7 +88,7 @@ async function start() {
     renderer: view.renderer,
     scene: view.scene,
     PATH,
-    CFG: { ...DUNGEON, EYE: CAMERA.eyeHeight },
+    CFG: DUNGEON,
   };
 }
 

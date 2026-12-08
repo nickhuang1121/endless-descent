@@ -1,6 +1,6 @@
 # Endless Descent 無限地城
 
-以第一或第三人稱操作黑暗地城中的中世紀騎士。玩家沿路徑前進或後退，攝影機會自動轉向。走到出口樓梯中段時，遊戲會將玩家移到下一層樓梯的對應位置。
+以第三人稱操作黑暗地城中的中世紀騎士。玩家沿路徑前進或後退，攝影機會自動轉向。走到出口樓梯中段時，遊戲會將玩家移到下一層樓梯的對應位置。
 
 ## 啟動與操作
 
@@ -16,11 +16,25 @@ python3 -m http.server 3000
 | 攻擊／連擊 | 輕點攻擊，每段快收招時再點一下，最多三段 | 滑鼠左鍵攻擊，每段快收招時再按一下，最多三段 |
 | 防禦 | 原地長按，放開解除 | 按住／放開滑鼠右鍵 |
 | 後翻滾 | 快速向下滑 | 空白鍵 |
-| 切換視角 | 視角按鈕 | V 或視角按鈕 |
 
-初次進入採用第一人稱，之後沿用瀏覽器儲存的選擇。兩種視角共用同一個人物、骨架及動畫。角色倒退和後翻滾時持續面朝路徑正向。
+角色倒退和後翻滾時持續面朝路徑正向。
 
 Three.js 隨專案放在 `vendor/`。GitHub Pages 直接發布包含 `index.html`、`style.css`、`src/`、`assets/` 和 `vendor/` 的目錄即可。資源使用相對路徑，支援專案子路徑。
+
+### 在 GitHub Pages 測試 V3 動畫
+
+在 [遊戲頁](https://nickhuang1121.github.io/endless-descent/) 按「載入 V3 動畫」，選擇本機 `素材庫_不要同步git/knight-v3-motion.json`。顯示「V3 · Attack1 已載入」後，待機、前進與倒退、防禦、後翻滾和三段攻擊會切到 V3。出現「可接第 2 段」或「可接第 3 段」時再按一次攻擊。沒有接招時會播放該段的收招。
+
+瀏覽器直接讀取所選檔案。原始 FBX 與轉接後的 JSON 都留在 Git 忽略的素材庫內。重新整理後可再選一次檔案。動畫來源為 [Game Dev Hero 的 Two Handed Sword Animation V3](https://gamedev-hero.itch.io/two-handed-sword-animation-v3)。
+
+使用 Blender 4.2 以上從已購買並解壓的 Mixamo 檔案重建本機動作檔。macOS 指令如下。
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
+  --python-exit-code 1 --python scripts/retarget-sword-v3.py -- \
+  '素材庫_不要同步git/TwoHandedSwordAnimationV3_Mixamo' assets/knight.glb \
+  '素材庫_不要同步git/knight-v3-motion.json'
+```
 
 ## 模組職責
 
@@ -34,15 +48,15 @@ Three.js 隨專案放在 `vendor/`。GitHub Pages 直接發布包含 `index.html
 | `src/game/path.js` | 定義 8 字型路徑、高度、交叉點及樓層位移，提供座標及正向切線查詢。 |
 | `src/input.js`、`gesture.js` | 鍵盤滑鼠與全螢幕觸控轉接層，輸出共用的移動軸、防禦狀態及攻擊／翻滾指令。 |
 | `src/action-config.js`、`src/game/roll.js` | 管理連擊銜接時機、翻滾距離與根位移取樣曲線。 |
-| `src/view/character.js` | 載入整合後的騎士 GLB，依角色狀態播放或混合動畫，控制第一人稱可見部件。 |
+| `src/view/character.js` | 載入騎士 GLB，依角色狀態播放或混合預設或本機 V3 動畫。 |
 | `src/view/camera-collision.js` | 供第三人稱跟隨鏡頭查詢地城遮擋。 |
-| `src/view/world.js`、`camera.js` | 前者管理 WebGL、場景、尺寸及繪圖迴圈；後者根據玩家狀態計算視角、自動轉向和行走晃動。 |
+| `src/view/world.js`、`camera.js` | 前者管理 WebGL、場景、尺寸及繪圖迴圈，後者計算第三人稱跟隨鏡頭和自動轉向。 |
 | `src/view/dungeon.js`、`materials.js`、`textures.js`、`three.js` | 建立地城網格、火把、光照和程序材質，並透過同一入口載入內附的 Three.js。 |
 | `src/ui/hud.js`、`minimap.js` | 更新樓層、提示與載入狀態，並用 Canvas 2D 繪製路線與玩家位置。 |
 
 每幀由輸入模組提供移動軸，`game.update(command, dt)` 更新玩家狀態，HUD、相機與小地圖再讀取狀態並繪圖。`src/game/` 只依賴純 JavaScript，可在瀏覽器以外執行。玩家狀態包含樓層 `floor`、樓層內的路徑距離 `u`、速度 `speed` 與累計步行距離 `stride`。樓梯切換會保留越過門檻的距離和步行節奏。
 
-## 騎士動畫
+## 預設騎士動畫
 
 | 角色狀態 | GLB 片段的來源與用途 |
 | --- | --- |
@@ -56,7 +70,7 @@ Three.js 隨專案放在 `vendor/`。GitHub Pages 直接發布包含 `index.html
 
 中世紀騎士的模型與貼圖來自提供的 GLB。騎士網格綁定到遊戲的 65 骨骨架，八段動畫和右手武器收錄於 `assets/knight.glb`。 騎士腿部沿用原始網格的輪廓，骨盆以下的腿骨關節對齊原始盔甲。靴面、護脛與護膝的硬質區域由對應骨骼帶動，混合權重集中在踝部和膝部的接合處。
 
-刀固定在右手掛點，雙手靠近握柄時會微調刀的朝向。第一人稱使用同一副手臂與刀，翻滾時鏡頭僅小幅下沉。第三人稱以地城實際幾何預先建立碰撞查詢，靠近石柱及樓梯會縮短鏡距，離開後平滑拉遠。
+刀固定在右手掛點，雙手靠近握柄時會微調刀的朝向。第三人稱鏡頭以地城實際幾何查詢遮擋，靠近石柱及樓梯會縮短鏡距，離開後平滑拉遠。
 
 舊版武士的驗收圖涵蓋棚拍、原版對照、動作及遊戲內視角。[六角度棚拍](docs/art/samurai-studio.jpg) · [P1 與 P1.1 對照](docs/art/samurai-comparison.jpg) · [動作取樣](docs/art/samurai-motion.jpg) · [地城實機畫面](docs/art/samurai-gameplay.jpg)
 
@@ -76,6 +90,6 @@ Three.js 隨專案放在 `vendor/`。GitHub Pages 直接發布包含 `index.html
 node --test tests/*.test.mjs
 ```
 
-瀏覽器驗收可在樓梯、轉角與石柱旁切換視角，再測試收招前的節奏連擊、持續防禦、倒退及後翻滾。手機可比對慢速下拖與快速下滑的辨識，以及旋轉螢幕後的控制區與構圖。
+瀏覽器驗收可在樓梯、轉角與石柱旁測試鏡頭遮擋，再測試收招前的節奏連擊、持續防禦、倒退及後翻滾。手機可比對慢速下拖與快速下滑的辨識，以及旋轉螢幕後的控制區與構圖。
 
 本階段已在 Chromium 以軟體 WebGL 測試桌面與模擬觸控。實體手機的幀率、手勢手感與瀏覽器安全區仍需實機驗收。
