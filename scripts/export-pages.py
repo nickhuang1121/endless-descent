@@ -35,7 +35,7 @@ def main():
             parser.error(f"Missing runtime file: {path}")
     try:
         textures = validate_web_assets(ROOT, files)
-    except (OSError, ValueError, KeyError, IndexError) as error:
+    except (OSError, EOFError, ValueError, KeyError, IndexError) as error:
         parser.error(str(error))
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         parser.error(f"Choose a new or empty output directory: {out}")

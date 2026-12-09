@@ -226,6 +226,8 @@ def simplified_geometry(doc, buf, path, stage):
 def skin_bytes(path, stage, canonical):
     doc, buf = read_glb(path)
     verify_skin(doc, canonical)
+    if len(doc["buffers"]) != 1 or "uri" in doc["buffers"][0]:
+        raise ValueError("Skinned geometry must use a single embedded GLB buffer")
     if "knightMotion" in doc["extras"] or doc.get("animations"):
         raise ValueError("Runtime skin sources must be appearance-only")
     if can_simplify(doc):
@@ -244,9 +246,9 @@ def skin_bytes(path, stage, canonical):
     # Inspect every image, including unreferenced entries. Embed URI-based inputs
     # so the new skin remains self-contained. Preserve the role with most detail.
     extra_images = []
+    priority = ("baseColorTexture", "emissiveTexture", "normalTexture", "metallicRoughnessTexture", "occlusionTexture")
     for index, image in enumerate(doc.get("images", [])):
         uses = roles.get(index, set())
-        priority = ("baseColorTexture", "emissiveTexture", "normalTexture", "metallicRoughnessTexture", "occlusionTexture")
         role = next((role for role in priority if role in uses), None)
         source = image_bytes(image, doc["bufferViews"], lambda i: buf, lambda uri: uri_bytes(uri, path))
         encoded, image["mimeType"] = web_image(source, role)

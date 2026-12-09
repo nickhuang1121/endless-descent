@@ -73,6 +73,27 @@ class WebTextures(unittest.TestCase):
                 raw, _ = web_image(png(before), role)
                 self.assertEqual(Image.open(BytesIO(raw)).size, expected)
 
+    def test_build_packs_every_image_in_mixed_source_layout(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            embedded = png((998,1800))
+            data = base64.b64encode(png((2000,1000))).decode()
+            (root / "tiny.png").write_bytes(png((41,63)))
+            doc = {
+                "asset":{"version":"2.0"}, "nodes":[{"name":"Hips"}], "skins":[{"joints":[0]}],
+                "extras":{"v3Master":{"rest":"fixture"}}, "meshes":[],
+                "bufferViews":[{"buffer":0,"byteLength":len(embedded)}],
+                "images":[{"uri":"data:image/png;base64,"+data}, {"uri":"tiny.png"},
+                          {"bufferView":0,"mimeType":"image/png"}],
+            }
+            path = root / "skin.glb"
+            path.write_bytes(build.glb(doc, embedded))
+            canonical = {"restSha256":"fixture","restJoints":build.rest_joints(doc)}
+            output = root / "play.glb"
+            output.write_bytes(build.skin_bytes(path, root, canonical))
+            self.assertEqual([row[1:] for row in validate_web_assets(root, ["play.glb"])],
+                             [(1024,512),(41,63),(568,1024)])
+
     def reject_export(self, root, message):
         out = root / "release"
         errors = StringIO()
