@@ -1,6 +1,6 @@
 import * as THREE from './view/three.js';
-import { createRemnantEncounter } from './game/remnant-encounter.js?v=remnant2';
-import { loadRemnant } from './view/remnant.js?v=remnant2';
+import { createRemnantEncounter } from './game/remnant-encounter.js?v=hitstop1';
+import { loadRemnant } from './view/remnant.js?v=hitstop1';
 import { DUNGEON, MAX_FRAME_SECONDS } from './config.js';
 import { createGame } from './game/game.js?v=remnant1';
 import { PATH } from './game/path.js';
@@ -9,8 +9,9 @@ import { createHud } from './ui/hud.js?v=play1';
 import { createMinimap } from './ui/minimap.js';
 import { createPreviewBoard } from './ui/preview-board.js?v=native1';
 import { createCameraRig } from './view/camera.js?v=sword-v3';
-import { loadCharacter } from './view/character.js?v=rear-fauld1';
+import { loadCharacter } from './view/character.js?v=hitstop1';
 import { createPractice } from './view/practice.js?v=native1';
+import { createImpactSound } from './view/impact-sound.js';
 import { createCombatHud } from './ui/combat-hud.js';
 import { createWorldView } from './view/world.js?v=aniso1';
 
@@ -74,8 +75,7 @@ export async function start() {
   }).catch(error => console.error('Remnant enemy asset could not be loaded', error));
   const practice = createPractice(view.scene, character);
   const combatHud = createCombatHud({ place: () => practice.place(player), clear: practice.clear });
-  let impactTime = 0;
-  let lastImpactSwing = -1;
+  const strikeSound = createImpactSound();
 
   const input = createInput({ layer: $('touch') });
   const previewBoard = createPreviewBoard({
@@ -94,43 +94,36 @@ export async function start() {
     hud.update(player.floor, (preview || practice.enabled || encounter?.state.engaged || command.axis || command.guard ||
       command.attack || command.roll || command.technique) ? 1 : 0);
 
-    // Sample fast cuts between rendered frames. A short slowdown on contact
-    // preserves the input buffer and gives visual weight to a confirmed hit.
+    // Sweep fast blades between rendered frames on the normal gameplay clock.
     const steps = (practice.enabled || encounter?.state.engaged) && !preview ? Math.max(1, Math.ceil(dt * 60)) : 1;
     let practiceState;
     for (let i = 0; i < steps; i++) {
       const step = dt / steps;
-      const slowed = Math.min(step, impactTime);
-      impactTime -= slowed;
-      const gameDt = step - slowed * 0.65;
-      if (!preview && encounter?.state.playerHp !== 0) game.update(command, gameDt, encounter?.playerLimit(player));
-      if (!preview && encounter?.advance(player, gameDt)) {
+      if (!preview && encounter?.state.playerHp !== 0) game.update(command, step, encounter?.playerLimit(player));
+      if (!preview && encounter?.advance(player, step)) {
         player.u = encounter.respawnU;
         player.stride = 0;
         game.setMotionSettings(character.settings);
         practice.clear();
       }
-      cameraRig.update(player, gameDt);
-      character.update(player, preview ?? game.action, gameDt, cameraRig, Boolean(preview));
+      cameraRig.update(player, step);
+      character.update(player, preview ?? game.action, step, cameraRig, Boolean(preview));
       if (encounter) {
-        const enemyBlade = remnant.update(encounter.state, player, gameDt, Boolean(preview));
         if (!preview) {
           const blade = game.action.active && character.sampleBlade(...playerBlade) ? playerBlade : null;
-          const result = encounter.resolve(player, game.action, blade, enemyBlade);
-          if (result === 'parry') game.confirmParry();
-          if (result === 'hit') impactTime = 0.055;
+          if (encounter.resolvePlayerHit(player, game.action, blade) && character.impact(game.action.serial)) {
+            strikeSound.play();
+          }
         }
+        const enemyBlades = remnant.update(encounter.state, player, step, Boolean(preview));
+        if (!preview && encounter.resolveEnemyHit(player, game.action, enemyBlades)) game.confirmParry();
       }
-      practiceState = practice.update(player, game.action, gameDt, {
+      practiceState = practice.update(player, game.action, step, {
         active: game.action.active,
         parry: game.action.name === 'Parry' && game.action.time >= 0.035 && game.action.time <= 0.24,
         paused: Boolean(preview),
       });
       if (practiceState.parried) game.confirmParry();
-      if (practiceState.hit && game.action.serial !== lastImpactSwing) {
-        lastImpactSwing = game.action.serial;
-        impactTime = 0.055;
-      }
       command.roll = command.attack = false;
       command.technique = undefined;
     }

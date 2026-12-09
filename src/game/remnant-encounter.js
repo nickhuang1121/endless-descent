@@ -138,14 +138,14 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
   }
 
   const snapshot = blade => blade?.map(({ x, y, z }) => ({ x, y, z }));
-  function resolve(player, action, playerBlade, enemyBlades) {
+  function resolvePlayerHit(player, action, playerBlade) {
     if (player.floor !== state.floor || !state.playerHp) return false;
     if (action.serial !== previousSerial) {
       previousSerial = action.serial;
       lastPlayer = undefined;
     }
-    let struck = false, parried = false;
-    for (const [index, enemy] of state.enemies.entries()) {
+    let struck = false;
+    for (const enemy of state.enemies) {
       if (!enemy.hp) continue;
       const gap = enemy.u - player.u;
       if (gap < 3 && gap > -0.6 && enemy.receivedSwing !== action.serial &&
@@ -158,8 +158,18 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
         enemy.swing++;
         describe(enemy.hp ? '擊中骷髏' : '骷髏已擊倒');
         struck = true;
-        continue;
       }
+    }
+    lastPlayer = snapshot(playerBlade);
+    return struck;
+  }
+
+  function resolveEnemyHit(player, action, enemyBlades) {
+    if (player.floor !== state.floor || !state.playerHp) return false;
+    let parried = false;
+    for (const [index, enemy] of state.enemies.entries()) {
+      if (!enemy.hp) continue;
+      const gap = enemy.u - player.u;
       const blade = enemyBlades[index];
       if (enemy.active && !enemy.hitPlayer && gap < 3 &&
           touchesBody(blade, enemy.lastBlade, pathFrame(player.u, playerFrame))) {
@@ -179,9 +189,8 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
       }
       enemy.lastBlade = snapshot(blade);
     }
-    lastPlayer = snapshot(playerBlade);
-    return parried ? 'parry' : struck ? 'hit' : false;
+    return parried;
   }
 
-  return { state, playerLimit, advance, resolve, respawnU: MOVEMENT.start };
+  return { state, playerLimit, advance, resolvePlayerHit, resolveEnemyHit, respawnU: MOVEMENT.start };
 }

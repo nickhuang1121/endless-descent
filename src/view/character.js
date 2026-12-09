@@ -7,6 +7,7 @@ import { loadCompressedAsset } from './compressed-asset.js?v=native1';
 import { addPreviewSword } from './preview-sword.js?v=native1';
 import { createSupportHand } from './support-hand.js?v=v3-legs';
 import { createFootPlacement } from './stair-feet.js?v=native1';
+import { createHitStop } from './hit-stop.js';
 import { createBladeTrail } from './blade-trail.js?v=native1';
 
 const defaultSkin = new URL('../../assets/play/v3.glb?v=rear-fauld1', import.meta.url);
@@ -15,6 +16,7 @@ const states = [...loops, 'Guard', 'Attack', 'Combo', 'Finisher', 'RollBackward'
 
 export function createMotionController(rig, clips, settings, bundle) {
   const mixer = new THREE.AnimationMixer(rig);
+  const hitStop = createHitStop();
   const tracks = new Map();
   const librarySlot = Symbol('preview');
   function addTrack(clip, key = clip.name) {
@@ -49,7 +51,9 @@ export function createMotionController(rig, clips, settings, bundle) {
   function update(state, speed, dt, preview) {
     const name = preview && libraryClip?.name === state.name ? librarySlot : state.clip ?? state.name;
     const track = tracks.get(name) ?? addTrack(bundle.clip(name));
-    const time = state.clipTime ?? state.time;
+    if (preview) hitStop.clear();
+    const clock = state.clipTime ?? state.time;
+    const time = preview ? clock : hitStop.sample(state.serial, clock, dt);
     if (name !== currentName || time < track.previousTime || preview !== wasPreview) {
       // Capture the actual weights so a quick second transition does not pop.
       for (const slot of tracks.values()) slot.from = slot.weight;
@@ -100,6 +104,7 @@ export function createMotionController(rig, clips, settings, bundle) {
 
   return {
     update,
+    impact: hitStop.impact,
     setLibraryClip,
     duration: (name) => libraryClip?.name === name ? libraryClip.duration : tracks.get(name).action.getClip().duration,
     dispose() {
@@ -180,6 +185,7 @@ export async function loadCharacter(scene, onProgress, skin = defaultSkin) {
   return {
     object,
     settings,
+    impact: motion.impact,
     setBladeLength,
     sampleBlade(base, tip) {
       sampleBlade(base, tip);

@@ -26,10 +26,10 @@ test('hits interrupt a swing, and a defeated remnant falls before disappearing',
 
   for (let serial = 0; serial < 3; serial++) {
     const swing = { serial };
-    assert.equal(encounter.resolve(game.player, swing, bladeAt(remnantFrame(enemy, {})), []), 'hit');
+    assert.equal(encounter.resolvePlayerHit(game.player, swing, bladeAt(remnantFrame(enemy, {}))), true);
     assert.equal(enemy.active, false);
     assert.equal(enemy.action, serial < 2 ? 'Hit' : 'Death');
-    assert.equal(encounter.resolve(game.player, swing, bladeAt(remnantFrame(enemy, {})), []), false);
+    assert.equal(encounter.resolvePlayerHit(game.player, swing, bladeAt(remnantFrame(enemy, {}))), false);
     if (enemy.hp) encounter.advance(game.player, reactions.Hit + 0.01);
   }
   assert.equal(enemy.hp, 0);
@@ -51,11 +51,11 @@ test('paired remnant attacks are staggered, retain their own hit limits and shar
   assert.equal(left.active, true);
   assert.equal(right.active, false);
   const target = pathFrame(player.u, {});
-  encounter.resolve(player, { serial: 0, name: 'Idle' }, null, [null, bladeAt(target, 2)]);
+  encounter.resolveEnemyHit(player, { serial: 0, name: 'Idle' }, [null, bladeAt(target, 2)]);
   assert.equal(encounter.state.playerHp, 6);
-  encounter.resolve(player, { serial: 1, name: 'Guard' }, null, [null, bladeAt(target)]);
+  encounter.resolveEnemyHit(player, { serial: 1, name: 'Guard' }, [null, bladeAt(target)]);
   assert.match(encounter.state.status, /擋下/);
-  encounter.resolve(player, { serial: 2, name: 'Idle' }, null, [null, bladeAt(target)]);
+  encounter.resolveEnemyHit(player, { serial: 2, name: 'Idle' }, [null, bladeAt(target)]);
   assert.equal(encounter.state.playerHp, 6);
 });
 
