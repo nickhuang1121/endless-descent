@@ -15,12 +15,12 @@ export function combatMoves(settings) {
     join: settings.finisherJoinSeconds, next: 'Finisher', number: 3 };
   moves.Finisher = { label: '突刺收式', duration: settings.finisherSeconds, active: [0.24, 0.43] };
   add('LeftCut', '左斜斬', 'IP/Attack9_Stage1', [0.39, 0.55], {
-    join: clips['IP/Attack9_Stage1'], back: 'IP/Attack9_Stage1_Back', next: 'LeftReturn', number: 2,
+    join: clips['IP/Attack9_Stage1'], back: 'IP/Attack9_Stage1_Back', next: 'LeftReturn', opposite: 'RightCut', number: 2,
     guardAt: 0.8, travel: [0.14, 0.52, 0.48],
   });
   add('LeftReturn', '折返斬', 'IP/Attack9_Stage2', [0.19, 0.34], { guardAt: 0.52 });
   add('RightCut', '右斜斬', 'IP/Attack5_Stage1', [0.36, 0.52], {
-    join: clips['IP/Attack5_Stage1'], back: 'IP/Attack5_Stage1_Back', next: 'RightReturn', number: 2,
+    join: clips['IP/Attack5_Stage1'], back: 'IP/Attack5_Stage1_Back', next: 'RightReturn', opposite: 'LeftCut', number: 2,
     guardAt: 0.55,
   });
   add('RightReturn', '回身橫斬', 'IP/Attack5_Stage2', [0.25, 0.4], {

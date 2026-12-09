@@ -3,7 +3,7 @@ import { MOVEMENT, PROGRESSION } from '../config.js';
 import { advanceFloor } from './floor.js';
 import { movePlayer } from './movement.js?v=v3-run';
 import { rollProgress } from './roll.js?v=v3-library';
-import { combatMoves, travelAt } from './combat-moves.js';
+import { combatMoves, travelAt } from './combat-moves.js?v=crosscut1';
 
 export function createGame() {
   const player = { u: MOVEMENT.start, speed: 0, floor: PROGRESSION.firstFloor, stride: 0 };
@@ -44,6 +44,11 @@ export function createGame() {
       action.time <= move.join + settings.comboGraceSeconds);
   }
 
+  function canCrossCut(move) {
+    return Boolean(move?.opposite && moves[move.opposite] &&
+      action.time > move.active[1] && action.time < move.duration);
+  }
+
   function readIntent(command) {
     if (!moves) return;
     const move = moves[action.name];
@@ -56,6 +61,7 @@ export function createGame() {
     if (move) {
       if (action.name === 'Deflect' && (command.attack || technique === 'parry')) enter('Riposte');
       else if (command.guard && action.time >= move.guardAt) enter('Guard');
+      else if (!buffered && side === move.opposite && canCrossCut(move)) buffered = side;
       else if (!buffered && canChain(move)) {
         // The basic string can branch into a directional opener. Each side's
         // own follow-ups start in the pose where its preceding strike finishes.
@@ -149,13 +155,18 @@ export function createGame() {
     const phase = action.active ? '揮劍' : action.time < move.active[0] ? '起手' : '收招';
     let cue = '';
     if (buffered) cue = '已接' + moves[buffered].label;
-    else if (canChain(move)) {
-      cue = '可接第 ' + move.number + ' 段' + (action.time >= move.guardAt ? '／回防' : '');
+    else if (canCrossCut(move)) {
+      cue = '可接' + moves[move.opposite].label;
+      if (canChain(move)) cue += '／輕點續斬';
+    } else if (canChain(move)) {
+      cue = '可接第 ' + move.number + ' 段';
     }
-    else if (action.time >= move.guardAt) cue = '可轉防禦';
+    if (!buffered && action.time >= move.guardAt) cue += cue ? '／回防' : '可轉防禦';
     return { label: move.label, phase, time: action.time, duration: move.duration,
-      joinStart: move.next ? move.join - settings.comboLeadSeconds : undefined,
-      joinEnd: move.next ? Math.min(move.duration, move.join + settings.comboGraceSeconds) : undefined, cue };
+      joinStart: move.opposite ? Math.min(move.active[1], move.join - settings.comboLeadSeconds) :
+        move.next ? move.join - settings.comboLeadSeconds : undefined,
+      joinEnd: move.opposite ? move.duration :
+        move.next ? Math.min(move.duration, move.join + settings.comboGraceSeconds) : undefined, cue };
   }
 
   return {

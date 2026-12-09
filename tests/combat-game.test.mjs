@@ -98,3 +98,33 @@ test('only a confirmed parry unlocks the short riposte, including the held mouse
     assert.equal(g.action.name, 'Parry');
   }
 });
+
+test('opposite inputs chain from recovery in either direction without entering Idle', () => {
+  for (const [first, second, firstAction, secondAction, family, activeEnd] of [
+    ['left', 'right', 'LeftCut', 'RightCut', 9, 0.55],
+    ['right', 'left', 'RightCut', 'LeftCut', 5, 0.52],
+  ]) {
+    const game = setup();
+    const join = motion.clipDurations[`IP/Attack${family}_Stage1`];
+    game.update({ technique: first }, activeEnd - 0.03);
+    const serial = game.action.serial;
+    game.update({ technique: second }, 0.04);
+    assert.equal(game.action.name, firstAction);
+    assert.doesNotMatch(game.combatStatus().cue, /^已接/);
+
+    game.update({ technique: second }, 0.01);
+    assert.match(game.combatStatus().cue, /^已接/);
+    game.update(neutral, join - game.action.time + 0.01);
+    assert.equal(game.action.name, secondAction);
+    assert.equal(game.action.serial, serial + 1);
+    near(game.action.time, 0.01);
+
+    game.update(neutral, 0.78);
+    assert.match(game.action.clip, /_Stage1_Back$/);
+    assert.equal(game.combatStatus().phase, '收招');
+    game.update({ technique: first }, 0.01);
+    assert.equal(game.action.name, firstAction);
+    assert.equal(game.action.serial, serial + 2);
+    near(game.action.time, 0.01);
+  }
+});

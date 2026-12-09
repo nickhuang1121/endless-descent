@@ -1,5 +1,5 @@
 import { DUNGEON, MAX_FRAME_SECONDS } from './config.js';
-import { createGame } from './game/game.js?v=native1';
+import { createGame } from './game/game.js?v=crosscut1';
 import { PATH } from './game/path.js';
 import { createInput } from './input.js?v=combat1';
 import { createHud } from './ui/hud.js?v=play1';

@@ -31,7 +31,7 @@
           <p class="guide-intro">在前方放置三個打點。左右出劍找角度，觀察脈衝練習招架。</p>
           <dl class="move-list">
             <dt>基本連擊</dt><dd><span class="touch-only">輕點出劍。</span><span class="desktop-only">滑鼠左鍵出劍。</span>游標進入金色區段時再攻擊，可接至第三段。</dd>
-            <dt>左右斜斬</dt><dd><span class="touch-only">向左或向右橫滑，</span><span class="desktop-only">按 A 向左斬、D 向右斬，</span>把劍帶向側靶。左斬踏前，可再接一段。右斬原地出劍，可再接兩段，也能較早回防。正面連擊時橫滑可轉斜斬。</dd>
+            <dt>左右斜斬</dt><dd><span class="touch-only">向左或向右橫滑，</span><span class="desktop-only">按 A 向左斬、D 向右斬，</span>把劍帶向側靶。收招提示出現時，<span class="touch-only">往反方向滑</span><span class="desktop-only">按另一邊的鍵</span>可接對側斜斬。輕點或按左鍵可接原本的續斬。</dd>
             <dt>回防</dt><dd><span class="touch-only">原地長按防禦。</span><span class="desktop-only">按住右鍵防禦。</span>出現回防提示時可提早收劍防守。</dd>
             <dt>招架反擊</dt><dd><span class="touch-only">長按架劍後向任一側橫滑。</span><span class="desktop-only">按 F，或按住右鍵再按左鍵。</span>讓招架起手對上練習靶脈衝，成功後再按攻擊可快速追擊。</dd>
             <dt>跳劈</dt><dd><span class="touch-only">長按架劍後向上滑。</span><span class="desktop-only">按 E。</span>向前躍起，落劍時擊中前方。</dd>
@@ -104,7 +104,7 @@
     const message = document.getElementById('loading-message');
     const retry = document.getElementById('loading-retry');
     retry.addEventListener('click', () => location.reload());
-    import('./src/main.js?v=native1').then(({ start }) => start()).catch(error => {
+    import('./src/main.js?v=crosscut1').then(({ start }) => start()).catch(error => {
       if (retry.hidden) message.textContent = '遊戲啟動失敗，請重新載入。';
       retry.hidden = false;
       document.getElementById('loading-progress').hidden = true;
