@@ -4,7 +4,7 @@ import { pathFrame } from '../game/path.js';
 import { REMNANT_REACTIONS, remnantFrame } from '../game/remnant-encounter.js?v=remnant2';
 import { loadV3Motion } from './packed-knight-motion.js?v=native1';
 import { loadCompressedAsset } from './compressed-asset.js?v=native1';
-import { assertV3Skeleton } from './character.js?v=articulated1';
+import { assertV3Skeleton } from './character.js?v=rear-fauld1';
 import { addPreviewSword } from './preview-sword.js?v=native1';
 import { createSupportHand } from './support-hand.js?v=v3-legs';
 
