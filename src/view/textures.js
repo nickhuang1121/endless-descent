@@ -145,9 +145,9 @@ function stoneBlocks(N, anisotropy, o) {
   return makeTextures(N, height, color, o.bump, anisotropy);
 }
 
-export function createStoneTextures(renderer, requestedSize) {
+export function createStoneTextures(requestedSize) {
   const size = Math.min(requestedSize, 1024);
-  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const aniso = 1;
   const wall = stoneBlocks(size, aniso, {
     seed: 11, rows: 8, cols: 4,                 // 1.0 m x 0.5 m blocks
     bond: (r, rng) => (r % 2) * 0.5 + (rng() - 0.5) * 0.16,

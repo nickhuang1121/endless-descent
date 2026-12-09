@@ -2,7 +2,7 @@ import * as THREE from './three.js';
 import { DISPLAY } from '../config.js';
 import { buildDungeon } from './dungeon.js';
 import { THEME_ORANGE, createShared } from './materials.js';
-import { createStoneTextures } from './textures.js?v=native1';
+import { createStoneTextures } from './textures.js?v=aniso1';
 
 export function createWorldView(canvas, cameraRig, onWebGLError) {
   let renderer;
@@ -22,7 +22,7 @@ export function createWorldView(canvas, cameraRig, onWebGLError) {
 
   const shared = createShared(theme);
   const coarse = window.matchMedia('(pointer: coarse)').matches;
-  const textures = createStoneTextures(renderer, coarse ? DISPLAY.touchTextureSize : DISPLAY.desktopTextureSize);
+  const textures = createStoneTextures(coarse ? DISPLAY.touchTextureSize : DISPLAY.desktopTextureSize);
   const dungeon = buildDungeon(theme, shared, textures, 1);
   scene.add(dungeon.group);
   cameraRig.setCollision(dungeon.cameraCollision);

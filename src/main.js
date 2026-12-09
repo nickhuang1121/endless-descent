@@ -12,7 +12,7 @@ import { createCameraRig } from './view/camera.js?v=sword-v3';
 import { loadCharacter } from './view/character.js?v=rear-fauld1';
 import { createPractice } from './view/practice.js?v=native1';
 import { createCombatHud } from './ui/combat-hud.js';
-import { createWorldView } from './view/world.js?v=native1';
+import { createWorldView } from './view/world.js?v=aniso1';
 
 const $ = (id) => document.getElementById(id);
 
