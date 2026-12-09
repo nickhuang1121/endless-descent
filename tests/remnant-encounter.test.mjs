@@ -1,46 +1,75 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createGame } from '../src/game/game.js';
-import { createRemnantEncounter } from '../src/game/remnant-encounter.js';
+import { createRemnantEncounter, REMNANT_REACTIONS, remnantFrame } from '../src/game/remnant-encounter.js';
 import { pathFrame } from '../src/game/path.js';
 import { motion } from './helpers/knight-motion.mjs';
 
 const settings = { ...motion.settings, clipDurations: motion.clipDurations };
-function bladeAt(u, offset = 0) {
-  const frame = pathFrame(u, {});
+const reactions = Object.fromEntries(Object.entries(REMNANT_REACTIONS).map(([action, name]) =>
+  [action, motion.clipDurations[name]]));
+
+function bladeAt(frame, offset = 0) {
   return [-0.6, 0.6].map(x => ({ x: frame.x + offset, y: frame.y + 1.2, z: frame.z + x }));
 }
 
-test('the remnant blocks forward movement and releases the hallway on defeat', () => {
-  const enemy = createRemnantEncounter(settings);
+test('hits interrupt a swing, and a defeated remnant falls before disappearing', () => {
+  const encounter = createRemnantEncounter(settings, reactions);
+  const [enemy, next] = encounter.state.enemies;
   const game = createGame();
   game.setMotionSettings(settings);
   game.player.u = 14;
-  for (let i = 0; i < 120; i++) game.update({ axis: 1 }, 1 / 60, enemy.playerLimit(game.player));
-  assert.ok(Math.abs(enemy.state.u - game.player.u - 0.78) < 1e-6);
+  for (let i = 0; i < 120; i++) game.update({ axis: 1 }, 1 / 60, encounter.playerLimit(game.player));
+  assert.ok(Math.abs(enemy.u - game.player.u - 0.78) < 1e-6);
+  encounter.advance(game.player, 1 / 60);
+  assert.equal(enemy.action, 'Attack');
+
   for (let serial = 0; serial < 3; serial++) {
     const swing = { serial };
-    assert.equal(enemy.resolve(game.player, swing, bladeAt(enemy.state.u), null), 'hit');
-    assert.equal(enemy.resolve(game.player, swing, bladeAt(enemy.state.u), null), false);
+    assert.equal(encounter.resolve(game.player, swing, bladeAt(remnantFrame(enemy, {})), []), 'hit');
+    assert.equal(enemy.active, false);
+    assert.equal(enemy.action, serial < 2 ? 'Hit' : 'Death');
+    assert.equal(encounter.resolve(game.player, swing, bladeAt(remnantFrame(enemy, {})), []), false);
+    if (enemy.hp) encounter.advance(game.player, reactions.Hit + 0.01);
   }
-  assert.equal(enemy.state.hp, 0);
-  assert.equal(enemy.playerLimit(game.player), Infinity);
-  for (let i = 0; i < 60; i++) game.update({ axis: 1 }, 1 / 60, enemy.playerLimit(game.player));
-  assert.ok(game.player.u > enemy.state.u);
+  assert.equal(enemy.hp, 0);
+  assert.ok(encounter.playerLimit(game.player) > enemy.u + 10);
+  encounter.advance(game.player, reactions.Death);
+  assert.equal(enemy.action, 'Death');
+  encounter.advance(game.player, 0.36);
+  assert.equal(enemy.action, 'Gone');
+  assert.equal(next.hp, 3);
 });
 
-test('the remnant starts a native attack in range, and guard spends its hit without damage', () => {
-  const enemy = createRemnantEncounter(settings);
-  const player = { u: enemy.state.u - 1.18, floor: 1 };
-  enemy.advance(player, 1 / 60);
-  assert.equal(enemy.state.action, 'Attack');
-  assert.equal(enemy.state.active, false);
-  for (let i = 0; i < 20; i++) enemy.advance(player, 1 / 60);
-  assert.equal(enemy.state.active, true);
-  enemy.resolve(player, { serial: 0, name: 'Idle' }, null, bladeAt(player.u, 2));
-  assert.equal(enemy.state.playerHp, 4);
-  enemy.resolve(player, { serial: 1, name: 'Guard' }, null, bladeAt(player.u));
-  assert.match(enemy.state.status, /擋下/);
-  enemy.resolve(player, { serial: 2, name: 'Idle' }, null, bladeAt(player.u));
-  assert.equal(enemy.state.playerHp, 4);
+test('paired remnant attacks are staggered, retain their own hit limits and share player health', () => {
+  const encounter = createRemnantEncounter(settings, reactions);
+  const [, left, right] = encounter.state.enemies;
+  const player = { u: left.u - 1.1, floor: 1 };
+  encounter.advance(player, 1 / 60);
+  assert.equal(left.action, 'Attack');
+  for (let i = 0; i < 20; i++) encounter.advance(player, 1 / 60);
+  assert.equal(left.active, true);
+  assert.equal(right.active, false);
+  const target = pathFrame(player.u, {});
+  encounter.resolve(player, { serial: 0, name: 'Idle' }, null, [null, bladeAt(target, 2)]);
+  assert.equal(encounter.state.playerHp, 6);
+  encounter.resolve(player, { serial: 1, name: 'Guard' }, null, [null, bladeAt(target)]);
+  assert.match(encounter.state.status, /擋下/);
+  encounter.resolve(player, { serial: 2, name: 'Idle' }, null, [null, bladeAt(target)]);
+  assert.equal(encounter.state.playerHp, 6);
+});
+
+test('a cleared floor stays clear and the next floor restores the fixed roster', () => {
+  const encounter = createRemnantEncounter(settings, reactions);
+  const player = { u: 15, floor: 1 };
+  for (const enemy of encounter.state.enemies) Object.assign(enemy, { hp: 0, action: 'Gone' });
+  encounter.advance(player, 30);
+  assert.equal(encounter.playerLimit(player), Infinity);
+  assert.ok(encounter.state.enemies.every(enemy => enemy.action === 'Gone'));
+  player.floor = 2;
+  player.u = 6;
+  encounter.advance(player, 1 / 60);
+  assert.equal(encounter.state.floor, 2);
+  assert.equal(encounter.state.enemies.filter(enemy => enemy.hp > 0).length, 4);
+  assert.equal(encounter.state.enemies.filter(enemy => enemy.side !== 0).length, 2);
 });

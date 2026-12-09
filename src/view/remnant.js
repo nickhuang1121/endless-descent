@@ -1,60 +1,111 @@
 import * as THREE from './three.js';
 import { GLTFLoader } from '../../vendor/addons/loaders/GLTFLoader.js';
 import { pathFrame } from '../game/path.js';
+import { REMNANT_REACTIONS, remnantFrame } from '../game/remnant-encounter.js?v=remnant2';
 import { loadV3Motion } from './packed-knight-motion.js?v=native1';
 import { loadCompressedAsset } from './compressed-asset.js?v=native1';
 import { assertV3Skeleton } from './character.js?v=articulated1';
 import { addPreviewSword } from './preview-sword.js?v=native1';
 import { createSupportHand } from './support-hand.js?v=v3-legs';
 
+function cloneRig(template) {
+  const rig = template.clone();
+  const sources = [], copies = [], nodes = new Map();
+  template.traverse(node => sources.push(node));
+  rig.traverse(node => copies.push(node));
+  sources.forEach((source, i) => nodes.set(source, copies[i]));
+  for (const source of sources) {
+    if (!source.isSkinnedMesh) continue;
+    const bones = source.skeleton.bones.map(bone => nodes.get(bone));
+    const mesh = nodes.get(source);
+    mesh.bind(new THREE.Skeleton(bones, source.skeleton.boneInverses), source.bindMatrix);
+    mesh.frustumCulled = false;
+  }
+  return rig;
+}
+
 export async function loadRemnant(scene) {
   const url = new URL('../../assets/play/remnant.glb?v=remnant1', import.meta.url);
-  const [{ scene: rig, parser }, bundle] = await Promise.all([
+  const [{ scene: template, parser }, bundle] = await Promise.all([
     loadCompressedAsset(url, bytes => new GLTFLoader().parseAsync(bytes, '')),
     loadV3Motion(),
   ]);
-  assertV3Skeleton(rig, parser.json.extras?.v3Master?.rest, bundle);
-  rig.traverse(node => { if (node.isSkinnedMesh) node.frustumCulled = false; });
+  assertV3Skeleton(template, parser.json.extras?.v3Master?.rest, bundle);
+  const [hit, death] = await Promise.all(Object.values(REMNANT_REACTIONS).map(clip => bundle.loadClip(clip)));
+  const clips = { WalkForward: bundle.clip('WalkForward'), Attack: bundle.clip('Attack'), Hit: hit, Death: death };
+  const light = new THREE.HemisphereLight(0xffdfb6, 0x555d70, 0.85);
+  light.visible = false;
+  scene.add(light);
+  const views = [];
+  return {
+    settings: bundle.settings,
+    reactionDurations: { Hit: hit.duration, Death: death.duration },
+    update(state, player, dt, paused) {
+      const blades = state.enemies.map((enemy, i) => {
+        views[i] ??= createView(scene, cloneRig(template), clips, i);
+        return views[i].update(enemy, player, dt, paused || state.floor !== player.floor, state.floor);
+      });
+      light.visible = views.some(view => view.object.visible);
+      return blades;
+    },
+  };
+}
+
+function createView(scene, rig, clips, index) {
   const sword = addPreviewSword(rig.getObjectByName('RightHand'));
   sword.setBladeLength(90);
-  // The skinned model and the original motion bank use the same native socket.
   const support = createSupportHand(rig);
   const contact = new THREE.Object3D();
   contact.name = 'V3SupportGrip';
   rig.add(contact);
   const object = new THREE.Group();
-  object.name = 'RemnantEnemy';
-  object.visible = false;
+  object.name = 'RemnantEnemy' + (index ? '-' + (index + 1) : '');
   object.add(rig);
-  const light = new THREE.HemisphereLight(0xffdfb6, 0x555d70, 0.85);
-  object.add(light);
   scene.add(object);
 
   const mixer = new THREE.AnimationMixer(rig);
-  const walk = mixer.clipAction(bundle.clip('WalkForward')).play();
-  const attack = mixer.clipAction(bundle.clip('Attack')).setLoop(THREE.LoopOnce, 1).play();
-  walk.paused = attack.paused = true;
-  attack.clampWhenFinished = true;
-  const frame = {}, target = new THREE.Vector3();
+  const tracks = Object.fromEntries(Object.entries(clips).map(([name, clip]) => {
+    const action = mixer.clipAction(clip).play();
+    action.paused = true;
+    action.setEffectiveWeight(0);
+    return [name, { action, weight: 0 }];
+  }));
+  const frame = {}, target = new THREE.Vector3(), playerFrame = {};
   const blade = [new THREE.Vector3(), new THREE.Vector3()];
-  let attackWeight = 0;
+  let floor, current;
 
   return {
-    settings: bundle.settings,
-    update(state, player, dt, paused) {
-      object.visible = !paused && player.floor === 1 && state.hp > 0 && Math.abs(state.u - player.u) < 28;
+    object,
+    update(state, player, dt, paused, level) {
+      if (floor !== level) {
+        floor = level;
+        current = undefined;
+        for (const track of Object.values(tracks)) track.weight = 0;
+      }
+      const inRange = Math.abs(state.u - player.u) < 23;
+      object.visible = !paused && state.action !== 'Gone' && (inRange || state.action === 'Death');
       if (!object.visible) return null;
-      pathFrame(state.u, frame);
+      remnantFrame(state, frame);
       object.position.set(frame.x, frame.y, frame.z);
-      object.rotation.y = Math.atan2(-frame.tx, -frame.tz);
+      if (state.side && state.engaged) {
+        pathFrame(player.u, playerFrame);
+        object.rotation.y = Math.atan2(playerFrame.x - frame.x, playerFrame.z - frame.z);
+      } else if (state.action !== 'Hit' && state.action !== 'Death' || !current) {
+        object.rotation.y = Math.atan2(-frame.tx, -frame.tz);
+      }
+
       support.reset();
-      const attacking = state.action === 'Attack';
-      const mixTime = attacking ? 0.10 : 0.14;
-      attackWeight = THREE.MathUtils.clamp(attackWeight + dt / mixTime * (attacking ? 1 : -1), 0, 1);
-      if (attacking) attack.time = state.time;
-      else if (state.time > 0) walk.time = state.time % walk.getClip().duration;
-      attack.setEffectiveWeight(attackWeight);
-      walk.setEffectiveWeight(1 - attackWeight);
+      const active = tracks[state.action];
+      const duration = active.action.getClip().duration;
+      active.action.time = state.action === 'WalkForward' ?
+        state.time % duration : Math.min(state.time, duration);
+      const blend = current ? Math.min(1, dt / 0.1) : 1;
+      current = state.action;
+      const gain = (1 - active.weight) * blend;
+      for (const track of Object.values(tracks)) {
+        track.weight = track === active ? track.weight + gain : track.weight * (1 - blend);
+        track.action.setEffectiveWeight(track.weight);
+      }
       mixer.update(0);
       const weight = contact.position.x;
       if (weight > 1e-5) support.apply(sword.supportTarget(contact.position.y / weight, target), weight);

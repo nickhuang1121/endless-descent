@@ -1,14 +1,20 @@
-import { DUNGEON, MOVEMENT, PROGRESSION } from '../config.js';
+import { DUNGEON, MOVEMENT } from '../config.js';
 import { combatMoves } from './combat-moves.js?v=cutflow2';
 import { pathFrame } from './path.js';
 
-const spawn = DUNGEON.STAIR_RUN + 5;
+const placements = [
+  { u: 17, side: 0 },
+  { u: 33, side: -0.49 },
+  { u: 33.5, side: 0.49, delay: 0.55 },
+  { u: 49, side: 0 },
+];
+export const REMNANT_REACTIONS = { Hit: 'RM/Hit_Bw', Death: 'RM/Death_Bw' };
 const arenaStart = DUNGEON.STAIR_RUN + 0.8;
 const bodyGap = 0.78;
 const strikeRange = 1.18;
 const aggroRange = 5;
 const health = 3;
-const playerHealth = 4;
+const playerHealth = 6;
 const heights = [0.55, 0.90, 1.23, 1.52];
 const hitRadius = 0.31;
 
@@ -36,87 +42,144 @@ function touchesBody(blade, previous, frame) {
   return false;
 }
 
-export function createRemnantEncounter(settings) {
+export function remnantFrame(enemy, out) {
+  pathFrame(enemy.u, out);
+  out.x += out.rx * enemy.side;
+  out.z += out.rz * enemy.side;
+  return out;
+}
+
+export function createRemnantEncounter(settings, reactionDurations, initialFloor = 1) {
   const move = combatMoves(settings).Attack;
-  const state = { u: spawn, hp: health, playerHp: playerHealth, action: 'WalkForward',
-    time: 0, walking: false, active: false, engaged: false, status: '' };
+  const resetEnemy = (enemy, { u, side, delay = 0 }) => Object.assign(enemy, {
+    u, side, hp: health, action: 'WalkForward', time: 0, active: false,
+    engaged: false, cooldown: delay, readyAfter: delay, lastBlade: undefined,
+    hitPlayer: false, receivedSwing: undefined, swing: 0,
+  });
+  const state = { floor: initialFloor, enemies: placements.map(p => resetEnemy({}, p)),
+    playerHp: playerHealth, maxPlayerHp: playerHealth, engaged: false, status: '' };
   const enemyFrame = {}, playerFrame = {};
-  let cooldown = 0;
-  let playerHit, enemyHit, previousSerial, lastPlayer, lastEnemy;
-  let respawn = 0;
+  let lastPlayer, previousSerial, respawn = 0, statusTime = 0;
+  const describe = text => { state.status = text; statusTime = 2; };
+
+  function reset(floor) {
+    Object.assign(state, { floor, playerHp: playerHealth, engaged: false, status: '' });
+    state.enemies.forEach((enemy, i) => resetEnemy(enemy, placements[i]));
+    previousSerial = lastPlayer = undefined;
+  }
 
   function playerLimit(player) {
-    return player.floor === PROGRESSION.firstFloor && state.hp > 0 ? state.u - bodyGap : Infinity;
+    let limit = Infinity;
+    for (const enemy of state.enemies) {
+      if (player.floor !== state.floor || !enemy.hp || enemy.u < player.u) continue;
+      const clearance = Math.sqrt(bodyGap ** 2 - enemy.side ** 2);
+      limit = Math.min(limit, enemy.u - clearance);
+    }
+    return limit;
+  }
+
+  function advanceEnemy(enemy, player, dt) {
+    enemy.active = false;
+    const gap = enemy.u - player.u;
+    enemy.engaged = gap >= 0 && player.u >= arenaStart - 1.5 && gap < aggroRange && enemy.hp > 0;
+    if (enemy.action === 'Gone') return;
+    if (enemy.action === 'Hit' || enemy.action === 'Death') {
+      enemy.time += dt;
+      const falling = enemy.action === 'Death';
+      // Hold the last pose long enough for the fall to read before removing it.
+      if (enemy.time >= reactionDurations[enemy.action] + (falling ? 0.35 : 0)) {
+        enemy.action = falling ? 'Gone' : 'WalkForward';
+        enemy.time = 0;
+        enemy.cooldown = 0.35;
+      }
+      return;
+    }
+    if (enemy.action === 'Attack') {
+      enemy.time = Math.min(enemy.time + dt, move.duration);
+      enemy.active = enemy.time >= move.active[0] && enemy.time <= move.active[1];
+      if (enemy.time >= move.duration) {
+        enemy.action = 'WalkForward';
+        enemy.time = 0;
+        enemy.cooldown = 0.95 + enemy.readyAfter;
+      }
+      return;
+    }
+    const range = strikeRange + (enemy.side ? 0.10 : 0);
+    if (enemy.engaged && player.u >= arenaStart && gap <= range + 0.01) {
+      enemy.cooldown = Math.max(0, enemy.cooldown - dt);
+      if (enemy.cooldown === 0) {
+        enemy.action = 'Attack';
+        enemy.time = 0;
+        enemy.hitPlayer = false;
+        enemy.lastBlade = undefined;
+        enemy.swing++;
+      }
+    } else if (enemy.engaged && gap > range) {
+      const distance = Math.min(settings.forwardGaitSpeed * dt, gap - range, enemy.u - (arenaStart + range));
+      if (distance > 0) {
+        enemy.u -= distance;
+        enemy.time += distance / settings.forwardGaitSpeed;
+      }
+    }
   }
 
   function advance(player, dt) {
-    state.active = state.walking = false;
-    if (player.floor !== PROGRESSION.firstFloor || state.hp <= 0) return false;
-    if (state.playerHp <= 0) {
+    if (player.floor !== state.floor) reset(player.floor);
+    if (statusTime > 0 && (statusTime -= dt) <= 0) state.status = '';
+    if (!state.playerHp) {
       respawn -= dt;
       if (respawn > 0) return false;
-      Object.assign(state, { u: spawn, hp: health, playerHp: playerHealth, action: 'WalkForward',
-        time: 0, engaged: false, status: '' });
-      cooldown = 0;
-      previousSerial = lastPlayer = lastEnemy = undefined;
+      reset(player.floor);
       return true;
     }
-    const gap = state.u - player.u;
-    state.engaged = player.u >= arenaStart - 1.5 && gap < aggroRange;
-    cooldown = Math.max(0, cooldown - dt);
-    if (state.action === 'Attack') {
-      state.time = Math.min(state.time + dt, move.duration);
-      state.active = state.time >= move.active[0] && state.time <= move.active[1];
-      if (state.time >= move.duration) {
-        state.action = 'WalkForward';
-        state.time = 0;
-        cooldown = 0.95;
-      }
-    } else if (player.u >= arenaStart && gap <= strikeRange + 0.01 && cooldown === 0) {
-      state.action = 'Attack';
-      state.time = 0;
-      enemyHit = false;
-      lastEnemy = undefined;
-    } else if (state.engaged && gap > strikeRange) {
-      const distance = Math.min(settings.forwardGaitSpeed * dt, gap - strikeRange, state.u - (arenaStart + strikeRange));
-      if (distance > 0) {
-        state.u -= distance;
-        state.walking = true;
-        state.time += distance / settings.forwardGaitSpeed;
-      }
-    }
+    for (const enemy of state.enemies) advanceEnemy(enemy, player, dt);
+    state.engaged = state.enemies.some(enemy => enemy.engaged);
     return false;
   }
 
-  function resolve(player, action, playerBlade, enemyBlade) {
-    if (player.floor !== PROGRESSION.firstFloor || state.hp <= 0 || state.playerHp <= 0) return false;
+  const snapshot = blade => blade?.map(({ x, y, z }) => ({ x, y, z }));
+  function resolve(player, action, playerBlade, enemyBlades) {
+    if (player.floor !== state.floor || !state.playerHp) return false;
     if (action.serial !== previousSerial) {
       previousSerial = action.serial;
-      playerHit = false;
       lastPlayer = undefined;
     }
-    const gap = state.u - player.u;
-    let struck = false;
-    if (!playerHit && gap < 3 && touchesBody(playerBlade, lastPlayer, pathFrame(state.u, enemyFrame))) {
-      playerHit = struck = true;
-      state.hp--;
-      state.status = state.hp ? '擊中骷髏' : '骷髏已擊倒';
-    }
-    let parried = false;
-    if (state.hp && !enemyHit && gap < 3 && touchesBody(enemyBlade, lastEnemy, pathFrame(player.u, playerFrame))) {
-      enemyHit = true;
-      parried = action.name === 'Parry' && action.time >= 0.035 && action.time <= 0.24;
-      if (parried || action.name === 'Guard') {
-        state.status = parried ? '架開骷髏的來擊' : '擋下骷髏的來擊';
-      } else {
-        state.playerHp--;
-        state.status = state.playerHp ? '受到骷髏攻擊' : '被擊倒，返回樓梯';
-        if (!state.playerHp) respawn = 1.3;
+    let struck = false, parried = false;
+    for (const [index, enemy] of state.enemies.entries()) {
+      if (!enemy.hp) continue;
+      const gap = enemy.u - player.u;
+      if (gap < 3 && gap > -0.6 && enemy.receivedSwing !== action.serial &&
+          touchesBody(playerBlade, lastPlayer, remnantFrame(enemy, enemyFrame))) {
+        enemy.receivedSwing = action.serial;
+        enemy.hp--;
+        enemy.action = enemy.hp ? 'Hit' : 'Death';
+        enemy.time = 0;
+        enemy.active = false;
+        enemy.swing++;
+        describe(enemy.hp ? '擊中骷髏' : '骷髏已擊倒');
+        struck = true;
+        continue;
       }
+      const blade = enemyBlades[index];
+      if (enemy.active && !enemy.hitPlayer && gap < 3 &&
+          touchesBody(blade, enemy.lastBlade, pathFrame(player.u, playerFrame))) {
+        enemy.hitPlayer = true;
+        const blocked = action.name === 'Parry' && action.time >= 0.035 && action.time <= 0.24;
+        if (blocked || action.name === 'Guard') {
+          parried ||= blocked;
+          describe(blocked ? '架開骷髏的來擊' : '擋下骷髏的來擊');
+        } else {
+          state.playerHp--;
+          describe(state.playerHp ? '受到骷髏攻擊' : '被擊倒，返回樓梯');
+          if (!state.playerHp) {
+            respawn = 1.3;
+            break;
+          }
+        }
+      }
+      enemy.lastBlade = snapshot(blade);
     }
-    // The view reuses its vectors every frame, so retain the actual previous pose.
-    lastPlayer = playerBlade?.map(v => ({ x: v.x, y: v.y, z: v.z }));
-    lastEnemy = enemyBlade?.map(v => ({ x: v.x, y: v.y, z: v.z }));
+    lastPlayer = snapshot(playerBlade);
     return parried ? 'parry' : struck ? 'hit' : false;
   }
 

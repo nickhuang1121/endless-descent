@@ -1,6 +1,6 @@
 import * as THREE from './view/three.js';
-import { createRemnantEncounter } from './game/remnant-encounter.js?v=remnant1';
-import { loadRemnant } from './view/remnant.js?v=remnant1';
+import { createRemnantEncounter } from './game/remnant-encounter.js?v=remnant2';
+import { loadRemnant } from './view/remnant.js?v=remnant2';
 import { DUNGEON, MAX_FRAME_SECONDS } from './config.js';
 import { createGame } from './game/game.js?v=remnant1';
 import { PATH } from './game/path.js';
@@ -70,7 +70,7 @@ export async function start() {
   const playerBlade = [new THREE.Vector3(), new THREE.Vector3()];
   loadRemnant(view.scene).then(enemy => {
     remnant = enemy;
-    encounter = createRemnantEncounter(enemy.settings);
+    encounter = createRemnantEncounter(enemy.settings, enemy.reactionDurations, player.floor);
   }).catch(error => console.error('Remnant enemy asset could not be loaded', error));
   const practice = createPractice(view.scene, character);
   const combatHud = createCombatHud({ place: () => practice.place(player), clear: practice.clear });
@@ -136,9 +136,13 @@ export async function start() {
     }
     combatHud.update(game.combatStatus(), practiceState, Boolean(preview));
     const enemy = encounter?.state;
-    enemyReadout.hidden = Boolean(preview || !enemy?.engaged || player.floor !== 1 || Math.abs(enemy.u - player.u) > 6);
+    enemyReadout.hidden = Boolean(preview || !enemy || enemy.floor !== player.floor || !(enemy.engaged || enemy.status));
     if (!enemyReadout.hidden) {
-      const message = `殘甲骷髏 ${enemy.hp}/3  ·  騎士 ${enemy.playerHp}/4` + (enemy.status ? '  ·  ' + enemy.status : '');
+      const alive = enemy.enemies.filter(foe => foe.hp > 0).length;
+      const close = enemy.enemies.filter(foe => foe.engaged).map(foe => foe.hp);
+      const health = close.length ? ' · 交戰 ' + close.join('／') : '';
+      const message = `殘甲骷髏剩 ${alive}/${enemy.enemies.length} · 騎士 ${enemy.playerHp}/${enemy.maxPlayerHp}` +
+        health + (enemy.status ? ' · ' + enemy.status : '');
       if (enemyReadout.textContent !== message) enemyReadout.textContent = message;
     }
     drawMinimap(player.u);
