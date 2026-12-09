@@ -1,5 +1,8 @@
+import * as THREE from './view/three.js';
+import { createRemnantEncounter } from './game/remnant-encounter.js?v=remnant1';
+import { loadRemnant } from './view/remnant.js?v=remnant1';
 import { DUNGEON, MAX_FRAME_SECONDS } from './config.js';
-import { createGame } from './game/game.js?v=cutflow2';
+import { createGame } from './game/game.js?v=remnant1';
 import { PATH } from './game/path.js';
 import { createInput } from './input.js?v=combat1';
 import { createHud } from './ui/hud.js?v=play1';
@@ -62,6 +65,13 @@ export async function start() {
   }
 
   game.setMotionSettings(character.settings);
+  let encounter, remnant;
+  const enemyReadout = $('enemy-readout');
+  const playerBlade = [new THREE.Vector3(), new THREE.Vector3()];
+  loadRemnant(view.scene).then(enemy => {
+    remnant = enemy;
+    encounter = createRemnantEncounter(enemy.settings);
+  }).catch(error => console.error('Remnant enemy asset could not be loaded', error));
   const practice = createPractice(view.scene, character);
   const combatHud = createCombatHud({ place: () => practice.place(player), clear: practice.clear });
   let impactTime = 0;
@@ -81,21 +91,36 @@ export async function start() {
     const dt = Math.min(elapsed, MAX_FRAME_SECONDS);
     const command = input.read();
     const preview = previewBoard.sample(dt);
-    hud.update(player.floor, (preview || practice.enabled || command.axis || command.guard ||
+    hud.update(player.floor, (preview || practice.enabled || encounter?.state.engaged || command.axis || command.guard ||
       command.attack || command.roll || command.technique) ? 1 : 0);
 
     // Sample fast cuts between rendered frames. A short slowdown on contact
     // preserves the input buffer and gives visual weight to a confirmed hit.
-    const steps = practice.enabled && !preview ? Math.max(1, Math.ceil(dt * 60)) : 1;
+    const steps = (practice.enabled || encounter?.state.engaged) && !preview ? Math.max(1, Math.ceil(dt * 60)) : 1;
     let practiceState;
     for (let i = 0; i < steps; i++) {
       const step = dt / steps;
       const slowed = Math.min(step, impactTime);
       impactTime -= slowed;
       const gameDt = step - slowed * 0.65;
-      if (!preview) game.update(command, gameDt);
+      if (!preview && encounter?.state.playerHp !== 0) game.update(command, gameDt, encounter?.playerLimit(player));
+      if (!preview && encounter?.advance(player, gameDt)) {
+        player.u = encounter.respawnU;
+        player.stride = 0;
+        game.setMotionSettings(character.settings);
+        practice.clear();
+      }
       cameraRig.update(player, gameDt);
       character.update(player, preview ?? game.action, gameDt, cameraRig, Boolean(preview));
+      if (encounter) {
+        const enemyBlade = remnant.update(encounter.state, player, gameDt, Boolean(preview));
+        if (!preview) {
+          const blade = game.action.active && character.sampleBlade(...playerBlade) ? playerBlade : null;
+          const result = encounter.resolve(player, game.action, blade, enemyBlade);
+          if (result === 'parry') game.confirmParry();
+          if (result === 'hit') impactTime = 0.055;
+        }
+      }
       practiceState = practice.update(player, game.action, gameDt, {
         active: game.action.active,
         parry: game.action.name === 'Parry' && game.action.time >= 0.035 && game.action.time <= 0.24,
@@ -110,6 +135,12 @@ export async function start() {
       command.technique = undefined;
     }
     combatHud.update(game.combatStatus(), practiceState, Boolean(preview));
+    const enemy = encounter?.state;
+    enemyReadout.hidden = Boolean(preview || !enemy?.engaged || player.floor !== 1 || Math.abs(enemy.u - player.u) > 6);
+    if (!enemyReadout.hidden) {
+      const message = `殘甲骷髏 ${enemy.hp}/3  ·  騎士 ${enemy.playerHp}/4` + (enemy.status ? '  ·  ' + enemy.status : '');
+      if (enemyReadout.textContent !== message) enemyReadout.textContent = message;
+    }
     drawMinimap(player.u);
     view.render(dt);
   });
@@ -117,6 +148,7 @@ export async function start() {
   window.__descent = {
     player,
     action: game.action,
+    get enemy() { return encounter?.state; },
     camera: cameraRig.camera,
     renderer: view.renderer,
     scene: view.scene,

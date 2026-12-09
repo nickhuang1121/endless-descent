@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Endless Descent 無限地城</title>
-  <link rel="stylesheet" href="./style.css?v=native1">
+  <link rel="stylesheet" href="./style.css?v=remnant1">
   <link rel="modulepreload" href="./vendor/three.module.min.js">
   <link rel="modulepreload" href="./vendor/addons/loaders/GLTFLoader.js">
 </head>
@@ -75,6 +75,7 @@
       </details>
     </nav>
     <div id="toast"></div>
+    <div id="enemy-readout" role="status" hidden></div>
     <div id="combat-readout" hidden>
       <div id="practice-cue"></div>
       <div id="practice-feedback" role="status"></div>
@@ -104,7 +105,7 @@
     const message = document.getElementById('loading-message');
     const retry = document.getElementById('loading-retry');
     retry.addEventListener('click', () => location.reload());
-    import('./src/main.js?v=articulated1').then(({ start }) => start()).catch(error => {
+    import('./src/main.js?v=remnant1').then(({ start }) => start()).catch(error => {
       if (retry.hidden) message.textContent = '遊戲啟動失敗，請重新載入。';
       retry.hidden = false;
       document.getElementById('loading-progress').hidden = true;

@@ -85,7 +85,7 @@ export function createGame() {
     }
   }
 
-  function advanceAction(dt) {
+  function advanceAction(dt, limit) {
     const move = moves?.[action.name];
     const roll = action.name === 'RollBackward';
     if (!move && !roll) return dt;
@@ -104,6 +104,7 @@ export function createGame() {
       player.u = Math.max(MOVEMENT.min, player.u - settings.rollDistance * (position(end) - position(action.time)));
     } else if (move.travel) {
       player.u += travelAt(end, move.travel) - travelAt(action.time, move.travel);
+      player.u = Math.min(player.u, limit);
       advanceFloor(player);
     }
     action.time = end;
@@ -119,17 +120,17 @@ export function createGame() {
       Math.max(0, (13 / 30 - recovery) / (4 / 30)) * (5 / 30) : 0;
     enter(next ?? 'Idle', startTime);
     const remaining = Math.max(0, dt - used);
-    return next ? advanceAction(remaining) : remaining;
+    return next ? advanceAction(remaining, limit) : remaining;
   }
 
-  function update(command, dt) {
+  function update(command, dt, limit = Infinity) {
     if (typeof command === 'number') command = { axis: command };
     const axis = command.axis || 0;
     const run = axis > 0 && settings.runGaitSpeed ? Math.min(1, Math.max(0, command.runAmount || 0)) : 0;
     if (axis < 0 || command.guard || (axis > 0 && run === 0)) recentRun = 0;
     else if (!moves?.[action.name] && action.name !== 'RollBackward' && run > 0) recentRun = 0.32;
     readIntent(command);
-    const remaining = advanceAction(dt);
+    const remaining = advanceAction(dt, limit);
     if (moves?.[action.name] || action.name === 'RollBackward') {
       recentRun = recentRoll = 0;
       return;
@@ -142,6 +143,10 @@ export function createGame() {
       player.speed = 0;
     } else {
       movePlayer(player, axis, remaining, run);
+      if (player.u > limit) {
+        player.u = limit;
+        player.speed = Math.min(0, player.speed);
+      }
       advanceFloor(player);
       const threshold = axis === 0 ? settings.walkReleaseThreshold : settings.walkThreshold;
       const forward = run > 0 ? 'RunForward' : 'WalkForward';

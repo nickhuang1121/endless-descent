@@ -49,8 +49,9 @@ def site(root, images):
     for path in ["index.html", "style.css", "vendor/LICENSE-three.txt"]:
         (root / path).write_bytes(b"")
     raw = build.glb(doc, data)
-    (play / "v3.glb").write_bytes(raw)
-    (play / "v3.glb.gz").write_bytes(gzip.compress(raw))
+    for name in ("v3.glb", "remnant.glb"):
+        (play / name).write_bytes(raw)
+        (play / (name + ".gz")).write_bytes(gzip.compress(raw))
     (play / "motion.json").write_text('{"core":{"uri":"core.bin"},"banks":[]}')
     (play / "core.bin").write_bytes(b"game")
     (play / "core.bin.gz").write_bytes(gzip.compress(b"game"))
@@ -112,7 +113,7 @@ class WebTextures(unittest.TestCase):
                 self.reject_export(root, f"{size[0]}×{size[1]}")
 
     def test_gzip_must_deliver_exactly_the_published_raw_asset(self):
-        for name in ["v3.glb.gz","core.bin.gz"]:
+        for name in ["v3.glb.gz","remnant.glb.gz","core.bin.gz"]:
             with self.subTest(name=name), TemporaryDirectory() as temp:
                 root = Path(temp)
                 play = site(root, [png((1024,128))])

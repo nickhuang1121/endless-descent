@@ -18,7 +18,7 @@ def runtime_files():
     manifest = json.loads((ROOT / PLAY / "motion.json").read_text())
     core = manifest["core"]["uri"]
     banks = [bank["uri"] for bank in manifest["banks"]]
-    for filename in ["v3.glb", "v3.glb.gz", "motion.json", core, core + ".gz", *banks]:
+    for filename in ["v3.glb", "v3.glb.gz", "remnant.glb", "remnant.glb.gz", "motion.json", core, core + ".gz", *banks]:
         if Path(filename).name != filename:
             raise ValueError(f"Invalid motion asset filename: {filename}")
         files.add(PLAY / filename)

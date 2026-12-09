@@ -7,7 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { metadata } from './helpers/knight-motion.mjs';
 
-test('Pages export ships one playable skin and the declared shared runtime banks', t => {
+test('Pages export ships playable skins and the declared shared runtime banks', t => {
   const output = mkdtempSync(join(tmpdir(), 'endless-descent-pages-'));
   t.after(() => rmSync(output, { recursive: true, force: true }));
   const exporter = fileURLToPath(new URL('../scripts/export-pages.py', import.meta.url));
@@ -17,7 +17,7 @@ test('Pages export ships one playable skin and the declared shared runtime banks
   }
   for (const directory of ['scripts', 'tests', 'docs']) assert.ok(!existsSync(join(output, directory)));
   assert.deepEqual(readdirSync(join(output, 'assets')), ['play']);
-  const expected = ['v3.glb', 'v3.glb.gz', 'motion.json', metadata.core.uri, metadata.core.uri + '.gz',
+  const expected = ['v3.glb', 'v3.glb.gz', 'remnant.glb', 'remnant.glb.gz', 'motion.json', metadata.core.uri, metadata.core.uri + '.gz',
     ...metadata.banks.map(bank => bank.uri)];
   assert.deepEqual(readdirSync(join(output, 'assets/play')).sort(), expected.sort());
 });

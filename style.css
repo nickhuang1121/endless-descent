@@ -199,6 +199,20 @@ html, body {
 #preview-blade-value { color: #ffc98a; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #preview-blade { width: 100%; height: 32px; margin: 2px 0 0; accent-color: #dba065; }
 
+#enemy-readout {
+  position: absolute;
+  top: max(120px, calc(env(safe-area-inset-top) + 106px));
+  left: max(16px, env(safe-area-inset-left));
+  max-width: calc(100% - 32px);
+  padding: 6px 10px;
+  border: 1px solid #9d744a;
+  border-radius: 5px;
+  background: rgba(26, 16, 9, 0.9);
+  color: #ffdfb6;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
 #combat-readout {
   position: absolute;
   bottom: calc(max(15px, env(safe-area-inset-bottom)) + 4px);

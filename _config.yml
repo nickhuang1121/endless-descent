@@ -21,5 +21,7 @@ include:
   - motion.json
   - v3.glb
   - v3.glb.gz
+  - remnant.glb
+  - remnant.glb.gz
   - "v3-*.bin"
   - "v3-core-*.bin.gz"
