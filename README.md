@@ -47,7 +47,7 @@ Three.js 隨專案放在 `vendor/`。GitHub Pages 直接發布包含 `index.html
 
 ### V3 動畫與 GitHub Pages
 
-手機可直接開啟 [GitHub Pages 試玩版](https://nickhuang1121.github.io/endless-descent/)。預設使用「騎士：重定向」（`assets/knight.glb`）。按左上角的騎士按鈕可切換至「騎士：V3 原始」（`assets/knight-v3.glb`），第一次切換時才下載新角色。每位騎士各自使用模型內的骨架、九個遊戲動作與 471 段預覽動畫。可以在同一個樓層、同一個練習靶或同一段動畫預覽中比較兩套角色。
+手機可直接開啟 [GitHub Pages 試玩版](https://nickhuang1121.github.io/endless-descent/)。開場先顯示地城與「騎士：重定向」的下載進度。按左上角的騎士按鈕可切換至「騎士：V3 原始」，第一次切換時才下載該角色。每位騎士的遊戲版模型包含自己的骨架和所有實戰動作。「動畫／劍長」可選 471 段預覽動作，選到額外片段時才下載對應的動作檔。可以在同一個樓層、同一個練習靶或同一段動畫預覽中比較兩套角色。
 
 重定向版在轉接時會依騎士的大腿和小腿長度重算膝蓋彎曲，讓前腳掌跟隨原始 Mixamo FBX 的位置和旋轉。騎士的靴尖綁在腳趾骨上。遊戲播放待機、走跑和防禦時會取樣靴底，在樓梯上分別對齊左右腳踩到的踏面。
 
@@ -62,6 +62,8 @@ Three.js 隨專案放在 `vendor/`。GitHub Pages 直接發布包含 `index.html
   assets/animations/v3/gameplay.json --library assets/animations/v3/library
 python3 scripts/pack-knight-motion.py assets/knight.glb assets/animations/v3
 ```
+
+更新任一完整模型（`assets/knight.glb` 或 `assets/knight-v3.glb`）後，使用已安裝 Pillow 的 Python 執行 `python3 scripts/build-play-assets.py`，並一併發布產生的 `assets/play/`。支援 gzip 解壓縮的瀏覽器優先下載壓縮模型，其餘瀏覽器直接載入同一份精簡 GLB。
 
 左手握柄的位置與放手時機取自原版 Unreal 示範，已隨各段網頁動畫匯出。若原版動畫包更新，可先以 .NET 9 重新擷取接觸資料，再執行上方的 Blender 指令。
 

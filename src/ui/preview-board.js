@@ -3,9 +3,11 @@ export function createPreviewBoard({
   board, animation, replay, blade, bladeValue, search, ip, rm, status, openLibrary, libraryFiles,
 }, character) {
   const preview = { name: '', time: 0 };
+  const idle = { name: 'Idle', time: 0 };
   const localLibraries = new WeakMap();
   let entries, readClip, selection, libraryLoad, pickerCharacter;
   let ready = false;
+  let previous;
 
   const updateLength = () => {
     const centimeters = blade.valueAsNumber;
@@ -70,7 +72,7 @@ export function createPreviewBoard({
 
   async function selectAnimation(time = 0) {
     selection?.abort();
-    const previous = ready ? { ...preview } : null;
+    if (ready) previous = { ...preview };
     const id = animation.selectedOptions[0]?.disabled ? '' : animation.value;
     animation.value = id;
     preview.name = id;
@@ -79,6 +81,7 @@ export function createPreviewBoard({
     ready = !entry && Boolean(id);
     replay.disabled = !ready;
     if (!entry) {
+      previous = null;
       showCount();
       return;
     }
@@ -92,15 +95,17 @@ export function createPreviewBoard({
       await owner.loadPreviewClip(clip, id, signal);
       if (signal.aborted) return;
       ready = true;
+      previous = null;
       replay.disabled = false;
       showCount();
     } catch (error) {
       if (signal.aborted) return;
       preview.name = animation.value = previous?.name ?? '';
       preview.time = previous?.time ?? 0;
+      previous = null;
       ready = Boolean(preview.name);
       replay.disabled = !ready;
-      status.textContent = '這段動畫讀取失敗';
+      status.textContent = '這段動畫讀取失敗，重新選取可再試一次';
       console.warn('V3 preview clip could not be loaded', error.message);
     }
   }
@@ -146,13 +151,17 @@ export function createPreviewBoard({
       selection?.abort();
       libraryLoad?.abort();
       ready = false;
+      previous = null;
       character = next;
       updateLength();
       showLibrary(name);
       return selectAnimation(animation.value === name ? time : 0);
     },
     sample(dt) {
-      if (!board.open || !ready) return null;
+      if (!board.open || !preview.name) return null;
+      // A pending bank keeps gameplay paused. Only sample a clip available
+      // on this rig, including its embedded Idle on the first selection.
+      if (!ready) return previous ?? idle;
       const duration = character.motionDuration(preview.name);
       if (!(duration > 0)) return null;
       preview.time = (preview.time + dt) % duration;

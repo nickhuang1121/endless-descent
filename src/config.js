@@ -56,7 +56,6 @@ export const DISPLAY = {
   desktopTextureSize: 1024,
   exposure: 1.0,
   orientationDelayMs: 200,
-  loadingPaintDelayMs: 30,
   floorToastMs: 2200,
 };
 

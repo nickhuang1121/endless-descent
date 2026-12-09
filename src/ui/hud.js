@@ -21,6 +21,5 @@ export function createHud({ floorCode, floorName, toast, hint, loading }) {
   return {
     update,
     ready() { loading.classList.add('done'); },
-    showWebGLError() { loading.textContent = '此裝置不支援 WebGL'; },
   };
 }

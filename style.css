@@ -308,4 +308,27 @@ html, body {
   transition: opacity 0.8s ease;
   touch-action: none;
 }
-#loading.done { opacity: 0; pointer-events: none; }
+#loading.world-ready { background: transparent; }
+.loading-panel {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-radius: 5px;
+  background: rgba(18, 14, 10, .94);
+  color: #ffe3bf;
+  font-size: 14px;
+  letter-spacing: .06em;
+}
+#loading-progress { width: 100%; min-width: 175px; height: 6px; accent-color: #edb778; }
+#loading-retry {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #85633e;
+  border-radius: 4px;
+  background: #2a2118;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+#loading.done { visibility: hidden; opacity: 0; pointer-events: none; }

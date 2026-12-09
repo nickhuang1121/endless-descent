@@ -1,19 +1,26 @@
-import { DISPLAY, DUNGEON, MAX_FRAME_SECONDS } from './config.js';
+import { DUNGEON, MAX_FRAME_SECONDS } from './config.js';
 import { createGame } from './game/game.js?v=knights1';
 import { PATH } from './game/path.js';
 import { createInput } from './input.js?v=combat1';
-import { createHud } from './ui/hud.js';
+import { createHud } from './ui/hud.js?v=play1';
 import { createMinimap } from './ui/minimap.js';
-import { createPreviewBoard } from './ui/preview-board.js?v=knights1';
+import { createPreviewBoard } from './ui/preview-board.js?v=play1';
 import { createCameraRig } from './view/camera.js?v=sword-v3';
-import { loadCharacter } from './view/character.js?v=knights1';
+import { loadCharacter } from './view/character.js?v=play1';
 import { createPractice } from './view/practice.js?v=knights1';
 import { createCombatHud } from './ui/combat-hud.js';
 import { createWorldView } from './view/world.js';
 
 const $ = (id) => document.getElementById(id);
 
-async function start() {
+function downloadLabel(name, { loaded = 0, total = 0 } = {}) {
+  if (total > 0 && loaded >= total) return '正在準備' + name + '…';
+  const mb = bytes => (bytes / 1_000_000).toFixed(1);
+  if (total > 0) return `下載${name} · ${mb(loaded)} / ${mb(total)} MB`;
+  return loaded ? `下載${name} · ${mb(loaded)} MB` : '正在下載' + name + '…';
+}
+
+export async function start() {
   const game = createGame();
   const { player } = game;
   const hud = createHud({
@@ -24,12 +31,32 @@ async function start() {
     loading: $('loading'),
   });
   const cameraRig = createCameraRig();
-  const view = createWorldView($('scene'), cameraRig, hud.showWebGLError);
+  const message = $('loading-message');
+  const progress = $('loading-progress');
+  message.textContent = '正在準備地城…';
+  const view = createWorldView($('scene'), cameraRig, () => {
+    message.textContent = '瀏覽器無法啟動 WebGL 2，請確認已開啟硬體加速。';
+    $('loading-retry').hidden = false;
+  });
+
+  cameraRig.update(player, 0);
+  view.render(0);
+  $('loading').classList.add('world-ready');
+  progress.hidden = false;
+  message.textContent = downloadLabel('騎士');
   let character;
   try {
-    character = await loadCharacter(view.scene);
+    character = await loadCharacter(view.scene, 'legacy', event => {
+      message.textContent = downloadLabel('騎士', event);
+      if (event.total > 0) {
+        progress.max = event.total;
+        progress.value = event.loaded;
+      }
+    });
   } catch (error) {
-    $('loading').textContent = '騎士模型載入失敗，請重新整理頁面。';
+    message.textContent = '騎士載入失敗，請重新載入。';
+    progress.hidden = true;
+    $('loading-retry').hidden = false;
     console.error('Knight asset could not be loaded', error);
     return;
   }
@@ -98,7 +125,11 @@ async function start() {
     try {
       let entry = roster.get(target);
       if (!entry) {
-        const next = await loadCharacter(view.scene, target);
+        const label = target === 'v3' ? 'V3 騎士' : '重定向騎士';
+        switchStatus.textContent = downloadLabel(label);
+        const next = await loadCharacter(view.scene, target, event => {
+          switchStatus.textContent = downloadLabel(label, event);
+        });
         next.setActive(false);
         entry = { character: next, settings: null };
         roster.set(target, entry);
@@ -110,7 +141,8 @@ async function start() {
       character.setActive(true);
       practice.setCharacter(character);
       showMotion(entry.settings);
-      await previewBoard.setCharacter(character);
+      previewBoard.setCharacter(character);
+      switchStatus.textContent = '';
     } catch (error) {
       switchStatus.textContent = '切換失敗，請再按一次騎士按鈕。';
       console.warn('Knight switch failed', error);
@@ -176,8 +208,6 @@ async function start() {
     drawMinimap(player.u);
     view.render(dt);
   });
-  hud.ready();
-
   // Handy when tuning from the console.
   window.__descent = {
     player,
@@ -190,7 +220,5 @@ async function start() {
   };
 
   await loadMotion(null, 'V3 動畫載入失敗，可手動選擇檔案');
+  hud.ready();
 }
-
-// Let the loading text paint before generating the level.
-requestAnimationFrame(() => setTimeout(start, DISPLAY.loadingPaintDelayMs));

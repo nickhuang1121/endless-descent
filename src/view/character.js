@@ -3,15 +3,15 @@ import { GLTFLoader } from '../../vendor/addons/loaders/GLTFLoader.js';
 import { CHARACTER } from '../config.js';
 import { pathFrame } from '../game/path.js';
 import { readSwordV3, readSwordV3Preview } from './sword-v3.js?v=v3-pages';
-import { readKnightMotion } from './packed-knight-motion.js?v=combat2';
+import { readKnightMotion } from './packed-knight-motion.js?v=play1';
 import { addPreviewSword } from './preview-sword.js?v=knights1';
 import { createSupportHand } from './support-hand.js?v=v3-legs';
 import { createFootPlacement } from './stair-feet.js?v=knights1';
 import { createBladeTrail } from './blade-trail.js?v=knights1';
 
 const modelUrls = new Map([
-  ['legacy', new URL('../../assets/knight.glb?v=v3-pages', import.meta.url)],
-  ['v3', new URL('../../assets/knight-v3.glb?v=1c62be87', import.meta.url)],
+  ['legacy', new URL('../../assets/play/legacy.glb?v=play1', import.meta.url)],
+  ['v3', new URL('../../assets/play/v3.glb?v=play1', import.meta.url)],
 ]);
 const loops = new Set(['Idle', 'WalkForward', 'WalkBackward', 'RunForward']);
 const states = [...loops, 'Guard', 'Attack', 'Combo', 'Finisher', 'RollBackward'];
@@ -143,11 +143,33 @@ function addTorchLighting(anchor) {
   anchor.add(skylight, key, key.target, rim, rim.target);
 }
 
-export async function loadCharacter(scene, variant = 'legacy') {
+async function loadPlayableModel(url, onProgress) {
+  const loader = new GLTFLoader();
+  if (typeof DecompressionStream === 'function') {
+    const gzip = new URL(url);
+    gzip.pathname += '.gz';
+    let bytes;
+    try {
+      const compressed = await new THREE.FileLoader().setResponseType('arraybuffer')
+        .loadAsync(gzip.href, onProgress);
+      // A host with Content-Encoding: gzip has already unwrapped the body.
+      if (new Uint8Array(compressed, 0, 2)[0] === 0x1f) {
+        const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+        bytes = await new Response(stream).arrayBuffer();
+      } else if (new DataView(compressed).getUint32(0, true) === 0x46546c67) {
+        bytes = compressed;
+      }
+    } catch { /* The raw GLB serves browsers or hosts without working gzip support. */ }
+    if (bytes) return loader.parseAsync(bytes, new URL('.', url).href);
+  }
+  return loader.loadAsync(url.href, onProgress);
+}
+
+export async function loadCharacter(scene, variant = 'legacy', onProgress) {
   const modelUrl = modelUrls.get(variant);
   if (!modelUrl) throw new Error('Unknown character variant: ' + variant);
-  const { scene: rig, parser } = await new GLTFLoader().loadAsync(modelUrl.href);
-  const bundle = await readKnightMotion(parser);
+  const { scene: rig, parser } = await loadPlayableModel(modelUrl, onProgress);
+  const bundle = await readKnightMotion(parser, modelUrl);
   if (variant === 'v3' && (!parser.json.extras?.v3Master?.rest || !bundle)) {
     throw new Error('V3 character requires its native skeleton and embedded gameplay motion');
   }
@@ -205,8 +227,9 @@ export async function loadCharacter(scene, variant = 'legacy') {
     previewCatalog: bundle?.catalog ?? [],
     async loadPreviewClip(file, id, signal) {
       if (file && variant === 'v3') throw new Error('V3 uses its embedded source animation library');
-      const clip = file ? await readSwordV3Preview(file, rig, id) : bundle.clip(id);
-      if (!signal.aborted) motion.setLibraryClip(clip);
+      const owner = motion;
+      const clip = file ? await readSwordV3Preview(file, rig, id) : await bundle.loadClip(id, signal);
+      if (!signal.aborted && owner === motion && active) owner.setLibraryClip(clip);
     },
     async loadSwordV3(file) {
       if (file && variant === 'v3') throw new Error('V3 uses its embedded motion bank');
