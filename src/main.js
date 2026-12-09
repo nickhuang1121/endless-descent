@@ -1,8 +1,8 @@
 import * as THREE from './view/three.js';
-import { createRemnantEncounter } from './game/remnant-encounter.js?v=hitstop1';
-import { loadRemnant } from './view/remnant.js?v=hitstop2';
+import { createRemnantEncounter } from './game/remnant-encounter.js?v=reactions1';
+import { loadRemnant } from './view/remnant.js?v=reactions1';
 import { DUNGEON, MAX_FRAME_SECONDS } from './config.js';
-import { createGame } from './game/game.js?v=remnant1';
+import { createGame } from './game/game.js?v=reactions1';
 import { PATH } from './game/path.js';
 import { createInput } from './input.js?v=combat1';
 import { createHud } from './ui/hud.js?v=play1';
@@ -99,7 +99,10 @@ export async function start() {
     let practiceState;
     for (let i = 0; i < steps; i++) {
       const step = dt / steps;
-      if (!preview && encounter?.state.playerHp !== 0) game.update(command, step, encounter?.playerLimit(player));
+      if (!preview) {
+        if (encounter?.state.playerHp !== 0) game.update(command, step, encounter?.playerLimit(player));
+        else if (game.action.name === 'Hit') game.update({}, step);
+      }
       if (!preview && encounter?.advance(player, step)) {
         player.u = encounter.respawnU;
         player.stride = 0;
@@ -116,7 +119,15 @@ export async function start() {
           }
         }
         const enemyBlades = remnant.update(encounter.state, player, step, Boolean(preview));
-        if (!preview && encounter.resolveEnemyHit(player, game.action, enemyBlades)) game.confirmParry();
+        if (!preview) {
+          const reaction = encounter.resolveEnemyHit(player, game.action, enemyBlades, index => {
+            remnant.impact(index, encounter.state.enemies[index].swing);
+          });
+          if (reaction) {
+            strikeSound.play();
+            if (game.receiveImpact(reaction)) character.update(player, game.action, step, cameraRig);
+          }
+        }
       }
       practiceState = practice.update(player, game.action, step, {
         active: game.action.active,

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
-import { combatMoves } from '../src/game/combat-moves.js';
+import { combatMoves, PLAYER_REACTIONS } from '../src/game/combat-moves.js';
 import { bufferView, metadata, model, playDir, readBank, readKnightAsset } from './helpers/knight-motion.mjs';
 
 test('V3 model and core gzip deliveries exactly match the raw files', () => {
@@ -49,13 +49,17 @@ test('the shared V3 bank preserves the approved catalog, timings and every origi
     return readBank(uri);
   });
   const settings = { ...motion.settings, clipDurations: motion.clipDurations };
+  const reactions = Object.values(PLAYER_REACTIONS);
   for (const [name, move] of Object.entries(combatMoves(settings))) {
+    if (reactions.includes(move.clip)) continue;
     motion.clip(move.clip ?? name);
     if (move.back) motion.clip(move.back);
   }
   const aliases = ['Idle', 'WalkForward', 'WalkBackward', 'RunForward', 'Guard', 'Attack', 'Combo', 'Finisher', 'RollBackward'];
   for (const name of aliases) motion.clip(name);
   assert.equal(requests.length, 0);
+  await Promise.all(reactions.map(name => motion.loadClip(name)));
+  for (const name of reactions) assert.equal(motion.clip(name).name, name);
   assert.equal(motion.catalog.length, 471);
   const sourceNames = source.clips.map(clip => clip.name);
   assert.deepEqual([...aliases, ...motion.catalog.map(c => c.id)], sourceNames);

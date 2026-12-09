@@ -73,3 +73,34 @@ test('a cleared floor stays clear and the next floor restores the fixed roster',
   assert.equal(encounter.state.enemies.filter(enemy => enemy.hp > 0).length, 4);
   assert.equal(encounter.state.enemies.filter(enemy => enemy.side !== 0).length, 2);
 });
+
+test('confirmed enemy contacts start the native player reactions and report the attacker once', () => {
+  const encounter = createRemnantEncounter(settings, reactions);
+  const [enemy] = encounter.state.enemies;
+  const game = createGame();
+  game.setMotionSettings(settings);
+  game.player.u = enemy.u - 1.1;
+  const target = bladeAt(pathFrame(game.player.u, {}));
+  const struckBy = [];
+  const impact = index => struckBy.push(index);
+
+  enemy.active = true;
+  assert.equal(encounter.resolveEnemyHit(game.player, game.action, [target], impact), 'Hit');
+  assert.equal(encounter.resolveEnemyHit(game.player, game.action, [target], impact), undefined);
+  assert.equal(encounter.state.playerHp, 5);
+  assert.equal(game.receiveImpact('Hit'), true);
+  assert.equal(game.action.clip, 'RM/Hit_Bw');
+  assert.equal(game.action.time, 0);
+  game.update({ guard: true }, settings.clipDurations['RM/Hit_Bw']);
+  assert.equal(game.action.name, 'Guard');
+
+  enemy.hitPlayer = false;
+  assert.equal(encounter.resolveEnemyHit(game.player, game.action, [target], impact), 'GuardHit');
+  assert.equal(game.receiveImpact('GuardHit'), true);
+  assert.equal(game.action.clip, 'RM/Defense_Hit_Bw');
+  assert.equal(encounter.state.playerHp, 5);
+  assert.deepEqual(struckBy, [0, 0]);
+  game.update({ guard: true }, settings.clipDurations['RM/Defense_Hit_Bw']);
+  assert.equal(game.action.name, 'Guard');
+  assert.equal(game.action.time, settings.guardLoopStart);
+});

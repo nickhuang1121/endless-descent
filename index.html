@@ -105,7 +105,7 @@
     const message = document.getElementById('loading-message');
     const retry = document.getElementById('loading-retry');
     retry.addEventListener('click', () => location.reload());
-    import('./src/main.js?v=hitstop2').then(({ start }) => start()).catch(error => {
+    import('./src/main.js?v=reactions1').then(({ start }) => start()).catch(error => {
       if (retry.hidden) message.textContent = '遊戲啟動失敗，請重新載入。';
       retry.hidden = false;
       document.getElementById('loading-progress').hidden = true;

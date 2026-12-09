@@ -1,3 +1,5 @@
+export const PLAYER_REACTIONS = { Hit: 'RM/Hit_Bw', GuardHit: 'RM/Defense_Hit_Bw' };
+
 // Active and recovery windows are seconds on the shipped 30 Hz clips.
 // Planar travel is authored for the dungeon path; the library has XZ motion removed.
 export function combatMoves(settings) {
@@ -9,6 +11,8 @@ export function combatMoves(settings) {
     moves[name] = { label, clip, active, ...options,
       duration: duration - (options.offset ?? 0) + (clips[options.back] ?? 0) };
   }
+  add('Hit', '受擊', PLAYER_REACTIONS.Hit);
+  add('GuardHit', '防禦受擊', PLAYER_REACTIONS.GuardHit);
   moves.Attack = { label: '直落斬', duration: settings.attackSeconds, active: [0.29, 0.44],
     join: settings.comboJoinSeconds, next: 'Combo', number: 2 };
   moves.Combo = { label: '連環斬', duration: settings.comboSeconds, active: [0.31, 0.46],

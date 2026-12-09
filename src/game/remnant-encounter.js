@@ -1,5 +1,5 @@
 import { DUNGEON, MOVEMENT } from '../config.js';
-import { combatMoves } from './combat-moves.js?v=cutflow2';
+import { combatMoves } from './combat-moves.js?v=reactions1';
 import { pathFrame } from './path.js';
 
 const placements = [
@@ -54,7 +54,7 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
   const resetEnemy = (enemy, { u, side, delay = 0 }) => Object.assign(enemy, {
     u, side, hp: health, action: 'WalkForward', time: 0, active: false,
     engaged: false, cooldown: delay, readyAfter: delay, lastBlade: undefined,
-    hitPlayer: false, receivedSwing: undefined, swing: 0,
+    hitPlayer: false, receivedSwing: undefined, swing: (enemy.swing ?? -1) + 1,
   });
   const state = { floor: initialFloor, enemies: placements.map(p => resetEnemy({}, p)),
     playerHp: playerHealth, maxPlayerHp: playerHealth, engaged: false, status: '' };
@@ -164,9 +164,9 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
     return struck;
   }
 
-  function resolveEnemyHit(player, action, enemyBlades) {
-    if (player.floor !== state.floor || !state.playerHp) return false;
-    let parried = false;
+  function resolveEnemyHit(player, action, enemyBlades, onImpact) {
+    if (player.floor !== state.floor || !state.playerHp) return;
+    let outcome;
     for (const [index, enemy] of state.enemies.entries()) {
       if (!enemy.hp) continue;
       const gap = enemy.u - player.u;
@@ -174,11 +174,13 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
       if (enemy.active && !enemy.hitPlayer && gap < 3 &&
           touchesBody(blade, enemy.lastBlade, pathFrame(player.u, playerFrame))) {
         enemy.hitPlayer = true;
+        onImpact?.(index);
         const blocked = action.name === 'Parry' && action.time >= 0.035 && action.time <= 0.24;
-        if (blocked || action.name === 'Guard') {
-          parried ||= blocked;
+        if (blocked || action.name === 'Guard' || action.name === 'GuardHit') {
+          outcome = blocked ? 'Parry' : 'GuardHit';
           describe(blocked ? '架開骷髏的來擊' : '擋下骷髏的來擊');
         } else {
+          outcome = 'Hit';
           state.playerHp--;
           describe(state.playerHp ? '受到骷髏攻擊' : '被擊倒，返回樓梯');
           if (!state.playerHp) {
@@ -189,7 +191,7 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
       }
       enemy.lastBlade = snapshot(blade);
     }
-    return parried;
+    return outcome;
   }
 
   return { state, playerLimit, advance, resolvePlayerHit, resolveEnemyHit, respawnU: MOVEMENT.start };

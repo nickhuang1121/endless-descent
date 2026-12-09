@@ -3,7 +3,7 @@ import { MOVEMENT, PROGRESSION } from '../config.js';
 import { advanceFloor } from './floor.js';
 import { movePlayer } from './movement.js?v=v3-run';
 import { rollProgress } from './roll.js?v=v3-library';
-import { combatMoves, travelAt } from './combat-moves.js?v=cutflow2';
+import { combatMoves, travelAt } from './combat-moves.js?v=reactions1';
 
 export function createGame() {
   const player = { u: MOVEMENT.start, speed: 0, floor: PROGRESSION.firstFloor, stride: 0 };
@@ -85,7 +85,7 @@ export function createGame() {
     }
   }
 
-  function advanceAction(dt, limit) {
+  function advanceAction(dt, limit, guard) {
     const move = moves?.[action.name];
     const roll = action.name === 'RollBackward';
     if (!move && !roll) return dt;
@@ -118,9 +118,10 @@ export function createGame() {
     const recovery = leftToRight ? end - move.join : 0;
     const startTime = leftToRight && !followWithReturn ?
       Math.max(0, (13 / 30 - recovery) / (4 / 30)) * (5 / 30) : 0;
-    enter(next ?? 'Idle', startTime);
+    if (action.name === 'GuardHit' && guard) enter('Guard', settings.guardLoopStart ?? 0);
+    else enter(next ?? 'Idle', startTime);
     const remaining = Math.max(0, dt - used);
-    return next ? advanceAction(remaining, limit) : remaining;
+    return next ? advanceAction(remaining, limit, guard) : remaining;
   }
 
   function update(command, dt, limit = Infinity) {
@@ -130,7 +131,7 @@ export function createGame() {
     if (axis < 0 || command.guard || (axis > 0 && run === 0)) recentRun = 0;
     else if (!moves?.[action.name] && action.name !== 'RollBackward' && run > 0) recentRun = 0.32;
     readIntent(command);
-    const remaining = advanceAction(dt, limit);
+    const remaining = advanceAction(dt, limit, command.guard);
     if (moves?.[action.name] || action.name === 'RollBackward') {
       recentRun = recentRoll = 0;
       return;
@@ -167,7 +168,8 @@ export function createGame() {
     }
     if (!move) return { label: action.name === 'Guard' ? '防禦' : '',
       cue: recentRoll > 0 ? '輕點接起身掃斬' : '' };
-    if (action.name === 'Deflect') return { label: move.label, time: action.time, duration: move.duration, cue: '輕點截擊' };
+    if (!move.active) return { label: move.label, time: action.time, duration: move.duration,
+      cue: action.name === 'Deflect' ? '輕點截擊' : '' };
     const phase = action.active ? '揮劍' : action.time < move.active[0] ? '起手' : '收招';
     let cue = '';
     if (buffered) cue = '已接' + moves[buffered].label;
@@ -188,6 +190,18 @@ export function createGame() {
 
   return {
     player, action, update, setMotionSettings, combatStatus,
+    receiveImpact(outcome) {
+      if (outcome === 'Parry') {
+        if (action.name !== 'Parry' || !moves?.Deflect) return false;
+        enter('Deflect');
+      } else {
+        if (!moves?.[outcome]) return false;
+        enter(outcome);
+      }
+      recentRun = recentRoll = 0;
+      player.speed = 0;
+      return true;
+    },
     confirmParry() {
       if (action.name === 'Parry' && moves.Deflect) enter('Deflect');
     },

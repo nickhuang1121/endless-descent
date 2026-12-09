@@ -1,7 +1,9 @@
 import * as THREE from './three.js';
 import { GLTFLoader } from '../../vendor/addons/loaders/GLTFLoader.js';
+import { PLAYER_REACTIONS } from '../game/combat-moves.js?v=reactions1';
+import { createHitStop } from './hit-stop.js?v=hitstop2';
 import { pathFrame } from '../game/path.js';
-import { REMNANT_REACTIONS, remnantFrame } from '../game/remnant-encounter.js?v=hitstop1';
+import { REMNANT_REACTIONS, remnantFrame } from '../game/remnant-encounter.js?v=reactions1';
 import { loadV3Motion } from './packed-knight-motion.js?v=native1';
 import { loadCompressedAsset } from './compressed-asset.js?v=native1';
 import { assertV3Skeleton } from './character.js?v=hitstop2';
@@ -31,7 +33,12 @@ export async function loadRemnant(scene) {
     loadV3Motion(),
   ]);
   assertV3Skeleton(template, parser.json.extras?.v3Master?.rest, bundle);
-  const [hit, death] = await Promise.all(Object.values(REMNANT_REACTIONS).map(clip => bundle.loadClip(clip)));
+  // Prime the shared motion cache for the player's defense reaction as well.
+  const [hit, death] = await Promise.all([
+    bundle.loadClip(REMNANT_REACTIONS.Hit),
+    bundle.loadClip(REMNANT_REACTIONS.Death),
+    bundle.loadClip(PLAYER_REACTIONS.GuardHit),
+  ]);
   const clips = { WalkForward: bundle.clip('WalkForward'), Attack: bundle.clip('Attack'), Hit: hit, Death: death };
   const light = new THREE.HemisphereLight(0xffdfb6, 0x555d70, 0.85);
   light.visible = false;
@@ -40,6 +47,7 @@ export async function loadRemnant(scene) {
   return {
     settings: bundle.settings,
     reactionDurations: { Hit: hit.duration, Death: death.duration },
+    impact(index, serial) { views[index]?.impact(serial); },
     update(state, player, dt, paused) {
       const blades = state.enemies.map((enemy, i) => {
         views[i] ??= createView(scene, cloneRig(template), clips, i);
@@ -72,13 +80,16 @@ function createView(scene, rig, clips, index) {
   }));
   const frame = {}, target = new THREE.Vector3(), playerFrame = {};
   const blade = [new THREE.Vector3(), new THREE.Vector3()];
+  const hitStop = createHitStop();
   let floor, current;
 
   return {
     object,
+    impact: hitStop.impact,
     update(state, player, dt, paused, level) {
       if (floor !== level) {
         floor = level;
+        hitStop.clear();
         current = undefined;
         for (const track of Object.values(tracks)) track.weight = 0;
       }
@@ -97,9 +108,10 @@ function createView(scene, rig, clips, index) {
       support.reset();
       const active = tracks[state.action];
       const duration = active.action.getClip().duration;
+      const animationDt = hitStop.advance(state.swing, dt);
       active.action.time = state.action === 'WalkForward' ?
-        state.time % duration : Math.min(state.time, duration);
-      const blend = current ? Math.min(1, dt / 0.1) : 1;
+        state.time % duration : Math.min(Math.max(0, state.time - hitStop.delay), duration);
+      const blend = current ? Math.min(1, animationDt / 0.1) : 1;
       current = state.action;
       const gain = (1 - active.weight) * blend;
       for (const track of Object.values(tracks)) {
