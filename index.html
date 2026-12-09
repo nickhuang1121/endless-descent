@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Endless Descent 無限地城</title>
-  <link rel="stylesheet" href="./style.css?v=combat1">
+  <link rel="stylesheet" href="./style.css?v=knights1">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -79,7 +79,9 @@
           </div>
         </div>
       </details>
+      <button type="button" id="knight-switch" aria-label="使用 V3 原始骨架與動畫" aria-pressed="false" title="切換至 V3 原始骨架與動畫" disabled>騎士：重定向</button>
     </nav>
+    <div id="knight-status" role="status"></div>
     <div id="toast"></div>
     <div id="combat-readout" hidden>
       <div id="practice-cue"></div>
@@ -100,6 +102,6 @@
 
   <div id="loading">生成地城中…</div>
 
-  <script type="module" src="./src/main.js?v=combat2"></script>
+  <script type="module" src="./src/main.js?v=knights1"></script>
 </body>
 </html>

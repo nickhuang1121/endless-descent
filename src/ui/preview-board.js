@@ -3,9 +3,10 @@ export function createPreviewBoard({
   board, animation, replay, blade, bladeValue, search, ip, rm, status, openLibrary, libraryFiles,
 }, character) {
   const preview = { name: '', time: 0 };
-  let entries = new Map(character.previewCatalog.map(entry => [entry.id, entry]));
-  let readClip;
-  let selection;
+  const localLibraries = new WeakMap();
+  let entries, readClip, selection, libraryLoad, pickerCharacter;
+  let ready = false;
+
   const updateLength = () => {
     const centimeters = blade.valueAsNumber;
     character.setBladeLength(centimeters);
@@ -15,14 +16,12 @@ export function createPreviewBoard({
     const saved = localStorage.getItem(LENGTH_KEY);
     if (saved !== null && Number.isFinite(Number(saved))) blade.value = saved;
   } catch { /* The preview still works when storage is unavailable. */ }
-  updateLength();
   blade.addEventListener('input', updateLength);
   blade.addEventListener('change', () => {
     try { localStorage.setItem(LENGTH_KEY, blade.value); } catch { /* Optional persistence. */ }
   });
 
-  function showOptions() {
-    const selected = animation.value;
+  function showOptions(selected = animation.value) {
     const query = search.value.trim().toLowerCase();
     const groups = { IP: [], RM: [] };
     for (const entry of entries.values()) {
@@ -36,11 +35,22 @@ export function createPreviewBoard({
   }
 
   function showCount() {
-    if (entries.size) status.textContent = `V3 動畫庫 · ${entries.size} 段`;
+    status.textContent = entries.size ? `V3 動畫庫 · ${entries.size} 段` : '可開啟本機 V3 動畫庫';
   }
 
-  async function loadLibrary(readFile) {
+  function showLibrary(selected) {
+    const local = localLibraries.get(character);
+    entries = local?.entries ?? new Map(character.previewCatalog.map(entry => [entry.id, entry]));
+    readClip = local?.readFile;
+    openLibrary.hidden = Boolean(entries.size) || character.variant === 'v3';
+    search.disabled = !entries.size;
+    showOptions(selected);
+    showCount();
+  }
+
+  async function loadLibrary(readFile, signal) {
     const manifest = JSON.parse(await (await readFile('manifest.json')).text());
+    if (signal.aborted) return;
     if (manifest.format !== 'endless-descent-v3-library' || !Array.isArray(manifest.clips)) {
       throw new Error('Invalid V3 library manifest');
     }
@@ -53,86 +63,98 @@ export function createPreviewBoard({
       next.set(entry.id, entry);
     }
     if (!next.size) throw new Error('Empty V3 library');
-    entries = next;
-    readClip = readFile;
-    search.disabled = false;
-    openLibrary.hidden = true;
-    showOptions();
-    showCount();
+    localLibraries.set(character, { entries: next, readFile });
+    showLibrary(preview.name);
+    await selectAnimation(animation.value === preview.name ? preview.time : 0);
   }
 
-  function selectPreview(id) {
-    preview.name = id;
-    preview.time = 0;
-    replay.disabled = !id;
-  }
-
-  async function selectAnimation() {
+  async function selectAnimation(time = 0) {
     selection?.abort();
-    const id = animation.value;
+    const previous = ready ? { ...preview } : null;
+    const id = animation.selectedOptions[0]?.disabled ? '' : animation.value;
+    animation.value = id;
+    preview.name = id;
+    preview.time = time;
     const entry = entries.get(id);
+    ready = !entry && Boolean(id);
+    replay.disabled = !ready;
     if (!entry) {
-      selectPreview(id);
       showCount();
       return;
     }
     selection = new AbortController();
     const { signal } = selection;
+    const owner = character;
     status.textContent = '讀取動畫中…';
     try {
       const clip = readClip ? await readClip(entry.file) : null;
       if (signal.aborted) return;
-      await character.loadPreviewClip(clip, id, signal);
+      await owner.loadPreviewClip(clip, id, signal);
       if (signal.aborted) return;
-      selectPreview(id);
+      ready = true;
+      replay.disabled = false;
       showCount();
     } catch (error) {
       if (signal.aborted) return;
-      animation.value = preview.name;
+      preview.name = animation.value = previous?.name ?? '';
+      preview.time = previous?.time ?? 0;
+      ready = Boolean(preview.name);
+      replay.disabled = !ready;
       status.textContent = '這段動畫讀取失敗';
       console.warn('V3 preview clip could not be loaded', error.message);
     }
   }
 
-  const reset = () => {
+  function reset() {
     animation.value = '';
-    selectAnimation();
-  };
-  search.addEventListener('input', showOptions);
-  openLibrary.addEventListener('click', () => libraryFiles.click());
+    return selectAnimation();
+  }
+  search.addEventListener('input', () => showOptions());
+  openLibrary.addEventListener('click', () => {
+    pickerCharacter = character;
+    libraryFiles.click();
+  });
   libraryFiles.addEventListener('change', async () => {
     const files = new Map(Array.from(libraryFiles.files, file =>
       [file.webkitRelativePath.split('/').slice(1).join('/'), file]));
     libraryFiles.value = '';
-    if (!files.size) return;
+    if (!files.size || (pickerCharacter && pickerCharacter !== character) || character.variant === 'v3') return;
+    libraryLoad?.abort();
+    libraryLoad = new AbortController();
+    const { signal } = libraryLoad;
     try {
       await loadLibrary((name) => {
         const file = files.get(name);
         if (!file) throw new Error('Preview file is missing');
         return file;
-      });
+      }, signal);
     } catch {
-      status.textContent = '請選擇 knight-v3-library 資料夾';
+      if (!signal.aborted) status.textContent = '請選擇 knight-v3-library 資料夾';
     }
   });
-  animation.addEventListener('change', selectAnimation);
+  animation.addEventListener('change', () => selectAnimation());
   replay.addEventListener('click', () => { preview.time = 0; });
   board.addEventListener('toggle', () => { if (!board.open) reset(); });
+  updateLength();
+  showLibrary('');
   reset();
-  if (entries.size) {
-    search.disabled = false;
-    showOptions();
-    showCount();
-  } else {
-    status.textContent = '可開啟本機 V3 動畫庫';
-    openLibrary.hidden = false;
-  }
 
   return {
     reset,
+    setCharacter(next) {
+      const { name, time } = preview;
+      selection?.abort();
+      libraryLoad?.abort();
+      ready = false;
+      character = next;
+      updateLength();
+      showLibrary(name);
+      return selectAnimation(animation.value === name ? time : 0);
+    },
     sample(dt) {
-      if (!board.open || !preview.name) return null;
+      if (!board.open || !ready) return null;
       const duration = character.motionDuration(preview.name);
+      if (!(duration > 0)) return null;
       preview.time = (preview.time + dt) % duration;
       return preview;
     },

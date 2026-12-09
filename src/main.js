@@ -1,13 +1,13 @@
 import { DISPLAY, DUNGEON, MAX_FRAME_SECONDS } from './config.js';
-import { createGame } from './game/game.js?v=combat1';
+import { createGame } from './game/game.js?v=knights1';
 import { PATH } from './game/path.js';
 import { createInput } from './input.js?v=combat1';
 import { createHud } from './ui/hud.js';
 import { createMinimap } from './ui/minimap.js';
-import { createPreviewBoard } from './ui/preview-board.js?v=v3-pages';
+import { createPreviewBoard } from './ui/preview-board.js?v=knights1';
 import { createCameraRig } from './view/camera.js?v=sword-v3';
-import { loadCharacter } from './view/character.js?v=combat2';
-import { createPractice } from './view/practice.js';
+import { loadCharacter } from './view/character.js?v=knights1';
+import { createPractice } from './view/practice.js?v=knights1';
 import { createCombatHud } from './ui/combat-hud.js';
 import { createWorldView } from './view/world.js';
 
@@ -38,32 +38,87 @@ async function start() {
   const motionFile = $('motion-file');
   const motionStatus = $('motion-status');
   const previewControls = $('preview-controls');
+  const switchButton = $('knight-switch');
+  const switchStatus = $('knight-status');
+  const roster = new Map([['legacy', { character, settings: null }]]);
+  let busy = false;
   let motionReady = false;
   const practice = createPractice(view.scene, character);
   const combatHud = createCombatHud({ place: () => practice.place(player), clear: practice.clear });
   let impactTime = 0;
   let lastImpactSwing = -1;
 
+  function updateControls() {
+    const native = character.variant === 'v3';
+    switchButton.disabled = busy;
+    switchButton.setAttribute('aria-pressed', String(native));
+    switchButton.title = native ? '切換至重定向騎士與動畫' : '切換至 V3 原始骨架與動畫';
+    switchButton.textContent = native ? '騎士：V3 原始' : '騎士：重定向';
+    motionButton.disabled = busy || native;
+    motionButton.hidden = native;
+  }
+
+  function showMotion(settings) {
+    motionReady = true;
+    previewControls.disabled = false;
+    $('preview-run').disabled = !settings.runGaitSpeed;
+    const label = character.variant === 'v3' ? 'V3 原始骨架' : '重定向骨架';
+    motionStatus.textContent = label + (settings.runGaitSpeed ? ' · 9 段遊戲動作' : ' · 8 段遊戲動作（缺少跑步）');
+  }
+
   async function loadMotion(file, missingMessage) {
-    motionButton.disabled = true;
+    if (busy || character.variant !== 'legacy') return;
+    busy = true;
+    updateControls();
     motionStatus.textContent = '讀取 V3 動畫中…';
     try {
       const settings = await character.loadSwordV3(file);
+      roster.get('legacy').settings = settings;
       game.setMotionSettings(settings);
       practice.clear();
       impactTime = 0;
       previewBoard.reset();
-      motionReady = true;
-      previewControls.disabled = false;
-      $('preview-run').disabled = !settings.runGaitSpeed;
-      motionStatus.textContent = settings.runGaitSpeed ? 'V3 · 9 段動畫已載入' : 'V3 · 8 段動畫已載入（缺少跑步）';
+      showMotion(settings);
     } catch (error) {
       motionStatus.textContent = missingMessage;
       console.warn('V3 motion pack could not be loaded', error.message);
     } finally {
-      motionButton.disabled = false;
+      busy = false;
+      updateControls();
     }
   }
+
+  switchButton.addEventListener('click', async () => {
+    if (busy) return;
+    const target = character.variant === 'legacy' ? 'v3' : 'legacy';
+    busy = true;
+    updateControls();
+    switchButton.textContent = '切換騎士中…';
+    switchStatus.textContent = '';
+    try {
+      let entry = roster.get(target);
+      if (!entry) {
+        const next = await loadCharacter(view.scene, target);
+        next.setActive(false);
+        entry = { character: next, settings: null };
+        roster.set(target, entry);
+      }
+      entry.settings ??= await entry.character.loadSwordV3(null);
+      game.setMotionSettings(entry.settings, { preserveAction: motionReady });
+      character.setActive(false);
+      character = entry.character;
+      character.setActive(true);
+      practice.setCharacter(character);
+      showMotion(entry.settings);
+      await previewBoard.setCharacter(character);
+    } catch (error) {
+      switchStatus.textContent = '切換失敗，請再按一次騎士按鈕。';
+      console.warn('Knight switch failed', error);
+    } finally {
+      busy = false;
+      updateControls();
+    }
+  });
 
   motionButton.addEventListener('click', () => {
     motionButton.blur();

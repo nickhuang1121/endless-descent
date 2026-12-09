@@ -124,6 +124,27 @@ html, body {
   gap: 5px;
   font-size: 14px;
 }
+#knight-switch { pointer-events: auto; padding: 0 10px; white-space: nowrap; }
+#tools #knight-switch[aria-pressed="true"] { border-color: #d3a268; color: #ffcf92; }
+#knight-switch:disabled { opacity: .7; }
+#knight-status:not(:empty) {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 7px 12px;
+  border-radius: 4px;
+  background: #17110cef;
+  color: #ffe3bf;
+  font-size: 14px;
+}
+@media (max-width: 520px) {
+  #tools { display: grid; grid-template-columns: max-content max-content; }
+  #knight-switch { grid-column: 1 / -1; justify-self: start; }
+  #tools .tool-panel { max-height: calc(100dvh - 172px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+}
 #tools details { color: #ffe3bf; pointer-events: none; }
 #tools summary, #tools button, .tool-panel {
   border: 1px solid #85633e;

@@ -47,9 +47,9 @@ Three.js 隨專案放在 `vendor/`。GitHub Pages 直接發布包含 `index.html
 
 ### V3 動畫與 GitHub Pages
 
-手機可直接開啟 [GitHub Pages 試玩版](https://nickhuang1121.github.io/endless-descent/)。遊戲從 `assets/knight.glb` 載入騎士與九個基礎動作，戰鬥招式和預覽面板會依需要取用同一模型內的其他片段。
+手機可直接開啟 [GitHub Pages 試玩版](https://nickhuang1121.github.io/endless-descent/)。預設使用「騎士：重定向」（`assets/knight.glb`）。按左上角的騎士按鈕可切換至「騎士：V3 原始」（`assets/knight-v3.glb`），第一次切換時才下載新角色。每位騎士各自使用模型內的骨架、九個遊戲動作與 471 段預覽動畫。可以在同一個樓層、同一個練習靶或同一段動畫預覽中比較兩套角色。
 
-轉接時會依騎士的大腿和小腿長度重算膝蓋彎曲，讓前腳掌跟隨原始 Mixamo FBX 的位置和旋轉。騎士的靴尖綁在腳趾骨上。遊戲播放待機、走跑和防禦時會取樣靴底，在樓梯上分別對齊左右腳踩到的踏面。
+重定向版在轉接時會依騎士的大腿和小腿長度重算膝蓋彎曲，讓前腳掌跟隨原始 Mixamo FBX 的位置和旋轉。騎士的靴尖綁在腳趾骨上。遊戲播放待機、走跑和防禦時會取樣靴底，在樓梯上分別對齊左右腳踩到的踏面。
 
 原始 FBX 與轉接用的中間檔留在本機，發布檔把動作嵌入遊戲角色。[動畫來源](https://gamedev-hero.itch.io/two-handed-sword-animation-v3) · [Game Dev Hero 授權](https://itch.io/blog/1578239/animation-asset-license)
 

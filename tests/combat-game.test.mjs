@@ -98,3 +98,17 @@ test('only a confirmed parry unlocks the short riposte, including the held mouse
     assert.equal(g.action.name, 'Parry');
   }
 });
+
+test('switching knights during a swing retains its phase, buffered combo and location', () => {
+  const g = setup();
+  g.update(tap, motion.settings.comboJoinSeconds - 0.08);
+  g.update(tap, 0.01);
+  const before = { ...g.action };
+  const player = { ...g.player };
+  g.setMotionSettings({ ...motion.settings, clipDurations: motion.clipDurations }, { preserveAction: true });
+  assert.deepEqual(g.action, before);
+  assert.deepEqual(g.player, player);
+  g.update(neutral, 0.08);
+  assert.equal(g.action.name, 'Combo');
+  assert.equal(g.action.serial, before.serial + 1);
+});

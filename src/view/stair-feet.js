@@ -24,15 +24,24 @@ function treadHeight(u, approach = 0) {
 // Shoes use a mix of ankle, toe and shin weights. Cache each unique boot
 // vertex in its influencing bones' bind spaces so we can query the animated
 // hull without re-skinning the entire armor mesh or allocating per frame.
-function bootSamples(mesh) {
+export function bodyBootMeshes(rig) {
+  const armor = rig.getObjectByName('TP_KnightArmor');
+  const meshes = [];
+  armor?.traverse(part => { if (part.isSkinnedMesh) meshes.push(part); });
+  if (!meshes.length) throw new Error('Missing skinned TP_KnightArmor body');
+  return meshes;
+}
+
+function bootSamples(mesh, restToMetres, sides) {
   const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
-  const sides = [[], []];
   const seen = new Set();
   const bones = mesh.skeleton;
   const p = new THREE.Vector3();
+  const rest = new THREE.Vector3();
   for (let i = 0; i < position.count; i++) {
-    if (position.getY(i) >= 0.16) continue;
     p.fromBufferAttribute(position, i);
+    rest.copy(p).applyMatrix4(restToMetres);
+    if (rest.y >= 0.16) continue;
     const key = p.toArray().join(',');
     if (seen.has(key)) continue;
     seen.add(key);
@@ -44,14 +53,19 @@ function bootSamples(mesh) {
       const bind = p.clone().applyMatrix4(mesh.bindMatrix).applyMatrix4(bones.boneInverses[index]);
       influences.push({ matrix: bones.bones[index].matrixWorld, bind, weight });
     }
-    sides[p.x > 0 ? 0 : 1].push({ influences, sole: p.y <= 0.02 });
+    sides[rest.x > 0 ? 0 : 1].push({ influences, sole: rest.y <= 0.02 });
   }
-  return sides;
 }
 
 export function createFootPlacement(rig) {
-  const mesh = rig.getObjectByName('TP_KnightArmor');
-  const samples = bootSamples(mesh);
+  const samples = [[], []];
+  const restToMetres = new THREE.Matrix4();
+  const transform = rig.getObjectByName('TP_KnightArmor')?.userData.v3RestToMetres;
+  if (transform) restToMetres.fromArray(transform);
+  for (const mesh of bodyBootMeshes(rig)) bootSamples(mesh, restToMetres, samples);
+  if (samples.some(side => !side.some(sample => sample.sole))) {
+    throw new Error('Each foot must supply a ground contact in the character rest pose');
+  }
   const legs = ['Left', 'Right'].map((side, i) => {
     const upper = rig.getObjectByName(side + 'UpLeg');
     const lower = rig.getObjectByName(side + 'Leg');
@@ -68,8 +82,14 @@ export function createFootPlacement(rig) {
   let pelvisOffset = 0;
   let weight;
 
-  function reset() {
+  function reset(clearHistory = false) {
     for (const leg of legs) leg.ik.reset();
+    if (clearHistory) {
+      onStairs = false;
+      pelvisOffset = 0;
+      weight = undefined;
+      for (const leg of legs) leg.legOffset = 0;
+    }
   }
 
   function pose(root) {

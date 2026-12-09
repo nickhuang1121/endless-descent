@@ -4,12 +4,15 @@ import { CHARACTER } from '../config.js';
 import { pathFrame } from '../game/path.js';
 import { readSwordV3, readSwordV3Preview } from './sword-v3.js?v=v3-pages';
 import { readKnightMotion } from './packed-knight-motion.js?v=combat2';
-import { addPreviewSword } from './preview-sword.js?v=combat2';
+import { addPreviewSword } from './preview-sword.js?v=knights1';
 import { createSupportHand } from './support-hand.js?v=v3-legs';
-import { createFootPlacement } from './stair-feet.js';
-import { createBladeTrail } from './blade-trail.js';
+import { createFootPlacement } from './stair-feet.js?v=knights1';
+import { createBladeTrail } from './blade-trail.js?v=knights1';
 
-const modelUrl = new URL('../../assets/knight.glb?v=v3-pages', import.meta.url);
+const modelUrls = new Map([
+  ['legacy', new URL('../../assets/knight.glb?v=v3-pages', import.meta.url)],
+  ['v3', new URL('../../assets/knight-v3.glb?v=1c62be87', import.meta.url)],
+]);
 const loops = new Set(['Idle', 'WalkForward', 'WalkBackward', 'RunForward']);
 const states = [...loops, 'Guard', 'Attack', 'Combo', 'Finisher', 'RollBackward'];
 
@@ -36,6 +39,18 @@ export function createMotionController(rig, clips, settings, bundle) {
   let wasPreview = false;
   let elapsed = 0;
   let libraryClip;
+  let resumeClock = false;
+
+  function restart() {
+    mixer.stopAllAction();
+    for (const track of tracks.values()) {
+      track.from = track.weight = 0;
+      track.previousTime = undefined;
+    }
+    currentName = undefined;
+    wasPreview = false;
+    resumeClock = true;
+  }
 
   function setLibraryClip(clip) {
     if (libraryClip) {
@@ -96,12 +111,21 @@ export function createMotionController(rig, clips, settings, bundle) {
       track.action.time = loopStart && time >= loopStart ?
         loopStart + (time - loopStart) % (duration - loopStart) : Math.min(time, duration);
     }
-    mixer.update(dt);
+    // One-shots and preview clips already sample the simulation clock above.
+    // A returning gait starts at the current action phase instead of its
+    // previous cached walk/run time. Normal playback still integrates speed.
+    if (resumeClock && !preview && loops.has(state.name)) {
+      const rate = gaitSpeeds[state.name] ? track.action.timeScale : 1;
+      track.action.time = (time * rate) % track.action.getClip().duration;
+    }
+    mixer.update(resumeClock ? 0 : dt);
+    resumeClock = false;
   }
 
   return {
     update,
     setLibraryClip,
+    restart,
     duration: (name) => libraryClip?.name === name ? libraryClip.duration : tracks.get(name).action.getClip().duration,
     dispose() {
       mixer.stopAllAction();
@@ -119,13 +143,21 @@ function addTorchLighting(anchor) {
   anchor.add(skylight, key, key.target, rim, rim.target);
 }
 
-export async function loadCharacter(scene) {
+export async function loadCharacter(scene, variant = 'legacy') {
+  const modelUrl = modelUrls.get(variant);
+  if (!modelUrl) throw new Error('Unknown character variant: ' + variant);
   const { scene: rig, parser } = await new GLTFLoader().loadAsync(modelUrl.href);
   const bundle = await readKnightMotion(parser);
+  if (variant === 'v3' && (!parser.json.extras?.v3Master?.rest || !bundle)) {
+    throw new Error('V3 character requires its native skeleton and embedded gameplay motion');
+  }
   const object = new THREE.Group();
-  object.name = 'Knight';
+  object.name = variant === 'legacy' ? 'Knight' : 'V3Knight';
   object.add(rig);
-  rig.getObjectByName('FP_KnightArms').visible = false;
+  for (const name of ['FP_KnightArms', 'FP_Katana']) {
+    const firstPersonMesh = rig.getObjectByName(name);
+    if (firstPersonMesh) firstPersonMesh.visible = false;
+  }
   rig.traverse((part) => {
     if (!part.isMesh) return;
     // These few animated parts always surround the camera target. Avoid binding
@@ -133,8 +165,6 @@ export async function loadCharacter(scene) {
     part.frustumCulled = false;
   });
   let motion;
-  rig.getObjectByName('FP_Katana').visible = false;
-  const trail = createBladeTrail(scene);
   const { setBladeLength, supportTarget, sampleBlade } = addPreviewSword(rig.getObjectByName('RightHand'));
   const support = createSupportHand(rig);
   const feet = createFootPlacement(rig);
@@ -146,23 +176,40 @@ export async function loadCharacter(scene) {
   object.visible = false;
   addTorchLighting(object);
   scene.add(object);
+  const trail = createBladeTrail(scene);
+  let active = true;
 
   const frame = {};
   return {
     object,
+    variant,
+    setActive(value) {
+      if (active === value) return;
+      active = value;
+      if (active) {
+        support.reset();
+        feet.reset(true);
+        motion?.restart();
+      } else {
+        object.visible = false;
+        trail.clear();
+      }
+    },
     setBladeLength,
     sampleBlade(base, tip) {
-      if (!motion) return false;
+      if (!active || !motion) return false;
       sampleBlade(base, tip);
       return true;
     },
     motionDuration: (name) => motion.duration(name),
     previewCatalog: bundle?.catalog ?? [],
     async loadPreviewClip(file, id, signal) {
+      if (file && variant === 'v3') throw new Error('V3 uses its embedded source animation library');
       const clip = file ? await readSwordV3Preview(file, rig, id) : bundle.clip(id);
       if (!signal.aborted) motion.setLibraryClip(clip);
     },
     async loadSwordV3(file) {
+      if (file && variant === 'v3') throw new Error('V3 uses its embedded motion bank');
       if (!file && !bundle) throw new Error('Knight motion is missing from the model');
       const { animations: clips, settings } = file ? await readSwordV3(file, rig, states) :
         { animations: states.map(name => bundle.clip(name)), settings: { ...bundle.settings } };
@@ -179,6 +226,7 @@ export async function loadCharacter(scene) {
       return settings;
     },
     update(player, action, dt, cameraRig, preview = false) {
+      if (!active) return;
       pathFrame(player.u, frame);
       object.position.set(frame.x, frame.y, frame.z);
       object.rotation.y = Math.atan2(frame.tx, frame.tz);
