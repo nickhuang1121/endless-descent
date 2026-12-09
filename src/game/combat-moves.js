@@ -27,6 +27,10 @@ export function combatMoves(settings) {
     join: clips['IP/Attack5_Stage2'], back: 'IP/Attack5_Stage2_Back', next: 'RightFinish', number: 3,
     guardAt: 0.52,
   });
+  // Attack9's native second swing takes the weapon across to the right.
+  add('RightCrossCut', '右斜斬', 'IP/Attack9_Stage2', [0.19, 0.34], {
+    join: 0.34, opposite: 'LeftCut', guardAt: 0.52,
+  });
   add('RightFinish', '旋斬收式', 'IP/Attack5_Stage3', [0.12, 0.27], { guardAt: 0.6 });
   add('DashCut', '衝步橫掃', 'RM/DashAttack', [0.39, 0.56], { travel: [0.06, 0.5, 2.15] });
   add('JumpCut', '騰空落斬', 'RM/JumpAttack', [0.39, 0.55], { travel: [0.08, 0.51, 1.05] });

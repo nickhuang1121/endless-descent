@@ -99,32 +99,58 @@ test('only a confirmed parry unlocks the short riposte, including the held mouse
   }
 });
 
-test('opposite inputs chain from recovery in either direction without entering Idle', () => {
-  for (const [first, second, firstAction, secondAction, family, activeEnd] of [
-    ['left', 'right', 'LeftCut', 'RightCut', 9, 0.55],
-    ['right', 'left', 'RightCut', 'LeftCut', 5, 0.52],
-  ]) {
-    const game = setup();
-    const join = motion.clipDurations[`IP/Attack${family}_Stage1`];
-    game.update({ technique: first }, activeEnd - 0.03);
-    const serial = game.action.serial;
-    game.update({ technique: second }, 0.04);
-    assert.equal(game.action.name, firstAction);
-    assert.doesNotMatch(game.combatStatus().cue, /^已接/);
+test('early left-to-right uses the native return and right-to-left still starts at frame zero', () => {
+  const game = setup();
+  const join = motion.clipDurations['IP/Attack9_Stage1'];
+  game.update({ technique: 'left' }, 0.51);
+  const serial = game.action.serial;
+  game.update({ technique: 'right' }, 0.05);
+  assert.doesNotMatch(game.combatStatus().cue, /^已接/);
 
-    game.update({ technique: second }, 0.01);
-    assert.match(game.combatStatus().cue, /^已接/);
-    game.update(neutral, join - game.action.time + 0.01);
-    assert.equal(game.action.name, secondAction);
-    assert.equal(game.action.serial, serial + 1);
-    near(game.action.time, 0.01);
+  game.update({ technique: 'right' }, 0.01);
+  assert.match(game.combatStatus().cue, /^已接右斜斬/);
+  game.update(neutral, join - game.action.time + 0.01);
+  assert.equal(game.action.clip, 'IP/Attack9_Stage2');
+  assert.equal(game.action.serial, serial + 1);
+  near(game.action.clipTime, 0.01);
+  game.update(neutral, 0.19);
+  assert.equal(game.action.active, true);
+  game.update(neutral, 0.16);
+  game.update({ technique: 'left' }, 0.01);
+  assert.equal(game.action.clip, 'IP/Attack9_Stage1');
+  assert.equal(game.action.serial, serial + 2);
+  near(game.action.clipTime, 0.01);
 
-    game.update(neutral, 0.78);
-    assert.match(game.action.clip, /_Stage1_Back$/);
-    assert.equal(game.combatStatus().phase, '收招');
-    game.update({ technique: first }, 0.01);
-    assert.equal(game.action.name, firstAction);
-    assert.equal(game.action.serial, serial + 2);
-    near(game.action.time, 0.01);
-  }
+  const other = setup();
+  other.update({ technique: 'right' }, 0.79);
+  other.update({ technique: 'left' }, 0.01);
+  assert.equal(other.action.clip, 'IP/Attack9_Stage1');
+  near(other.action.clipTime, 0.01);
+});
+
+test('late left-to-right joins a later Attack5 frame with native hit and recovery timing', () => {
+  const game = setup();
+  const leftJoin = motion.clipDurations['IP/Attack9_Stage1'];
+  const rightJoin = motion.clipDurations['IP/Attack5_Stage1'];
+  game.update({ technique: 'left' }, leftJoin + 0.15);
+  const serial = game.action.serial;
+  game.update({ technique: 'right' }, 0.01);
+  assert.equal(game.action.serial, serial);
+  assert.equal(game.action.clip, 'IP/Attack9_Stage1_Back');
+  game.update(neutral, leftJoin + 0.30 - game.action.time + 0.01);
+
+  assert.equal(game.action.name, 'RightCut');
+  assert.equal(game.action.serial, serial + 1);
+  near(game.action.clipTime, 5 / 30 + 0.01);
+  assert.equal(game.action.active, false);
+  game.update(neutral, 0.37 - game.action.time);
+  assert.equal(game.action.active, true);
+  game.update(neutral, rightJoin - game.action.time + 0.01);
+  assert.equal(game.action.clip, 'IP/Attack5_Stage1_Back');
+  near(game.action.clipTime, 0.01);
+
+  game.update(neutral, 1);
+  game.update({ technique: 'right' }, 0.01);
+  assert.equal(game.action.clip, 'IP/Attack5_Stage1');
+  near(game.action.clipTime, 0.01);
 });

@@ -3,7 +3,7 @@ import { MOVEMENT, PROGRESSION } from '../config.js';
 import { advanceFloor } from './floor.js';
 import { movePlayer } from './movement.js?v=v3-run';
 import { rollProgress } from './roll.js?v=v3-library';
-import { combatMoves, travelAt } from './combat-moves.js?v=crosscut1';
+import { combatMoves, travelAt } from './combat-moves.js?v=cutflow2';
 
 export function createGame() {
   const player = { u: MOVEMENT.start, speed: 0, floor: PROGRESSION.firstFloor, stride: 0 };
@@ -14,9 +14,9 @@ export function createGame() {
   let recentRun = 0;
   let recentRoll = 0;
 
-  function enter(name) {
+  function enter(name, startTime = 0) {
     action.name = name;
-    action.time = 0;
+    action.time = startTime;
     action.serial++;
     buffered = undefined;
     syncPose();
@@ -91,7 +91,12 @@ export function createGame() {
     if (!move && !roll) return dt;
     player.speed = 0;
     const duration = roll ? settings.rollSeconds : move.duration;
-    const until = buffered && !roll ? Math.max(action.time, move.join) : duration;
+    const leftToRight = action.name === 'LeftCut' && buffered === 'RightCut' && moves.RightCrossCut;
+    const followWithReturn = leftToRight && action.time <= move.join + 2 / 30;
+    // The authored return fits the left strike's finishing pose. Once that
+    // pose has passed, let the sword come around before blending into Attack5.
+    const join = leftToRight && !followWithReturn ? move.join + 9 / 30 : move?.join;
+    const until = buffered && !roll ? Math.max(action.time, join) : duration;
     const end = Math.min(action.time + dt, until);
     const used = end - action.time;
     if (roll) {
@@ -105,8 +110,14 @@ export function createGame() {
     syncPose();
     if (end < until) return 0;
     if (roll && !buffered) recentRoll = 0.22;
-    const next = buffered;
-    enter(next ?? 'Idle');
+    const next = followWithReturn ? 'RightCrossCut' : buffered;
+    // Compare the packed 30 Hz blade and hand trajectories: after nine
+    // recovery frames, enter Attack5 at frame five and taper toward frame zero
+    // as Attack9 returns to idle. The normal blend covers the remaining gap.
+    const recovery = leftToRight ? end - move.join : 0;
+    const startTime = leftToRight && !followWithReturn ?
+      Math.max(0, (13 / 30 - recovery) / (4 / 30)) * (5 / 30) : 0;
+    enter(next ?? 'Idle', startTime);
     const remaining = Math.max(0, dt - used);
     return next ? advanceAction(remaining) : remaining;
   }
@@ -163,7 +174,8 @@ export function createGame() {
     }
     if (!buffered && action.time >= move.guardAt) cue += cue ? '／回防' : '可轉防禦';
     return { label: move.label, phase, time: action.time, duration: move.duration,
-      joinStart: move.opposite ? Math.min(move.active[1], move.join - settings.comboLeadSeconds) :
+      joinStart: move.opposite && !move.next ? move.active[1] :
+        move.opposite ? Math.min(move.active[1], move.join - settings.comboLeadSeconds) :
         move.next ? move.join - settings.comboLeadSeconds : undefined,
       joinEnd: move.opposite ? move.duration :
         move.next ? Math.min(move.duration, move.join + settings.comboGraceSeconds) : undefined, cue };
