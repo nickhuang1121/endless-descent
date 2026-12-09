@@ -9,7 +9,7 @@ import { createSupportHand } from './support-hand.js?v=v3-legs';
 import { createFootPlacement } from './stair-feet.js?v=native1';
 import { createBladeTrail } from './blade-trail.js?v=native1';
 
-const defaultSkin = new URL('../../assets/play/v3.glb?v=native1', import.meta.url);
+const defaultSkin = new URL('../../assets/play/v3.glb?v=wrist1', import.meta.url);
 const loops = new Set(['Idle', 'WalkForward', 'WalkBackward', 'RunForward']);
 const states = [...loops, 'Guard', 'Attack', 'Combo', 'Finisher', 'RollBackward'];
 
