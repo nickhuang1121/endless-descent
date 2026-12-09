@@ -1,6 +1,6 @@
 import * as THREE from './view/three.js';
 import { createRemnantEncounter } from './game/remnant-encounter.js?v=hitstop1';
-import { loadRemnant } from './view/remnant.js?v=hitstop1';
+import { loadRemnant } from './view/remnant.js?v=hitstop2';
 import { DUNGEON, MAX_FRAME_SECONDS } from './config.js';
 import { createGame } from './game/game.js?v=remnant1';
 import { PATH } from './game/path.js';
@@ -9,7 +9,7 @@ import { createHud } from './ui/hud.js?v=play1';
 import { createMinimap } from './ui/minimap.js';
 import { createPreviewBoard } from './ui/preview-board.js?v=native1';
 import { createCameraRig } from './view/camera.js?v=sword-v3';
-import { loadCharacter } from './view/character.js?v=hitstop1';
+import { loadCharacter } from './view/character.js?v=hitstop2';
 import { createPractice } from './view/practice.js?v=native1';
 import { createImpactSound } from './view/impact-sound.js';
 import { createCombatHud } from './ui/combat-hud.js';

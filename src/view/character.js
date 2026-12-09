@@ -7,7 +7,7 @@ import { loadCompressedAsset } from './compressed-asset.js?v=native1';
 import { addPreviewSword } from './preview-sword.js?v=native1';
 import { createSupportHand } from './support-hand.js?v=v3-legs';
 import { createFootPlacement } from './stair-feet.js?v=native1';
-import { createHitStop } from './hit-stop.js';
+import { createHitStop } from './hit-stop.js?v=hitstop2';
 import { createBladeTrail } from './blade-trail.js?v=native1';
 
 const defaultSkin = new URL('../../assets/play/v3.glb?v=rear-fauld1', import.meta.url);
@@ -53,8 +53,9 @@ export function createMotionController(rig, clips, settings, bundle) {
     const track = tracks.get(name) ?? addTrack(bundle.clip(name));
     if (preview) hitStop.clear();
     const clock = state.clipTime ?? state.time;
-    const time = preview ? clock : hitStop.sample(state.serial, clock, dt);
-    if (name !== currentName || time < track.previousTime || preview !== wasPreview) {
+    const animationDt = preview ? dt : hitStop.advance(state.serial, dt);
+    const time = Math.max(0, clock - hitStop.delay);
+    if (name !== currentName || clock < track.previousTime || preview !== wasPreview) {
       // Capture the actual weights so a quick second transition does not pop.
       for (const slot of tracks.values()) slot.from = slot.weight;
       elapsed = currentName ? 0 : CHARACTER.actionBlendSeconds;
@@ -73,8 +74,8 @@ export function createMotionController(rig, clips, settings, bundle) {
       }
     }
     wasPreview = preview;
-    track.previousTime = time;
-    elapsed += dt;
+    track.previousTime = clock;
+    elapsed += animationDt;
     const blend = THREE.MathUtils.clamp(elapsed / CHARACTER.actionBlendSeconds, 0, 1);
     const smoothBlend = blend * blend * (3 - 2 * blend);
     for (const slot of tracks.values()) {
@@ -99,7 +100,7 @@ export function createMotionController(rig, clips, settings, bundle) {
       track.action.time = loopStart && time >= loopStart ?
         loopStart + (time - loopStart) % (duration - loopStart) : Math.min(time, duration);
     }
-    mixer.update(dt);
+    mixer.update(animationDt);
   }
 
   return {
