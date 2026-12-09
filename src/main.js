@@ -6,7 +6,7 @@ import { createHud } from './ui/hud.js';
 import { createMinimap } from './ui/minimap.js';
 import { createPreviewBoard } from './ui/preview-board.js?v=v3-pages';
 import { createCameraRig } from './view/camera.js?v=sword-v3';
-import { loadCharacter } from './view/character.js?v=combat1';
+import { loadCharacter } from './view/character.js?v=combat2';
 import { createPractice } from './view/practice.js';
 import { createCombatHud } from './ui/combat-hud.js';
 import { createWorldView } from './view/world.js';
