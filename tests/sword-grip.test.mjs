@@ -45,6 +45,10 @@ test('the blade and guard follow the V3 weapon socket through poses and length c
     sample(rig, pose, 8);
     for (const length of [60, 150]) {
       sword.setBladeLength(length);
+      const base = new THREE.Vector3(), apex = new THREE.Vector3();
+      sword.sampleBlade(base, apex);
+      near(base, blade.localToWorld(new THREE.Vector3(0, -0.5, 0)));
+      near(apex, tip.localToWorld(new THREE.Vector3(0, 0.5, 0)));
       const fromRoot = local(tip, 0, 0.5).sub(local(blade, 0, -0.5));
       assert.ok(Math.abs(fromRoot.length() - length) < 0.001);
       near(fromRoot.normalize(), axis);

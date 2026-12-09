@@ -115,25 +115,71 @@ html, body {
 }
 
 #hud { z-index: 1; }
-#floor, #minimap { pointer-events: auto; }
-
-#preview-board {
+#tools {
   position: absolute;
   z-index: 1;
-  top: calc(max(14px, env(safe-area-inset-top)) + 49px);
+  top: calc(max(14px, env(safe-area-inset-top)) + 47px);
   left: max(16px, env(safe-area-inset-left));
-  width: min(230px, calc(100vw - 130px));
-  color: #ffe3bf;
+  display: flex;
+  gap: 5px;
   font-size: 14px;
+}
+#tools details { color: #ffe3bf; pointer-events: none; }
+#tools summary, #tools button, .tool-panel {
+  border: 1px solid #85633e;
+  border-radius: 4px;
+  background: rgba(23, 17, 12, .96);
+  color: inherit;
+  font: inherit;
+}
+#tools summary, #tools button { cursor: pointer; min-height: 44px; }
+#tools summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  list-style: none;
   pointer-events: auto;
 }
-#preview-board summary, #preview-board fieldset {
-  border: 1px solid #886741;
-  border-radius: 4px;
-  background: rgba(22, 17, 13, 0.92);
+#tools summary::-webkit-details-marker { display: none; }
+#tools summary::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  margin-top: -3px;
+  border: solid #d9ad75;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
 }
-#preview-board summary { width: fit-content; min-height: 44px; padding: 12px 10px; cursor: pointer; }
-#preview-board fieldset { min-width: 0; margin: 5px 0 0; padding: 10px; }
+#tools details[open] > summary { border-color: #d3a268; }
+#tools details[open] > summary::after { transform: rotate(225deg); margin-top: 3px; }
+.tool-panel {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  z-index: 2;
+  padding: 12px;
+  width: min(340px, calc(100vw - 32px));
+  max-height: calc(100vh - 125px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height: calc(100dvh - 125px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  pointer-events: auto;
+  box-shadow: 0 6px 22px #0008;
+}
+.atlas-link { display: block; padding: 12px 0; color: #ffcf92; font-size: 13px; }
+.preview-panel { width: min(265px, calc(100vw - 32px)); }
+#preview-board fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.practice-controls { display: flex; gap: 6px; }
+.practice-controls button { flex: 1; padding: 5px 12px; }
+#practice-place { border-color: #b18b59; background: #3e2d1d; color: #ffe3ba; }
+.guide-intro { color: #d9bfa0; font-size: 13px; line-height: 1.6; margin: 8px 0 12px; }
+.move-list { border-top: 1px solid #684e35; padding-top: 10px; margin: 0; line-height: 1.55; }
+.move-list dt { font-weight: bold; color: #f8d6a1; }
+.move-list dd { margin: 2px 0 10px; font-size: 13px; color: #eee1d0; }
+.move-list dd:last-child { margin-bottom: 0; }
+#tools :focus-visible { outline: 2px solid #ffc98a; outline-offset: 2px; }
 #preview-board label { display: block; }
 #preview-board select, #preview-board button, #preview-search {
   width: 100%;
@@ -169,10 +215,9 @@ html, body {
   pointer-events: auto;
 }
 #motion-picker {
-  position: absolute;
-  top: calc(max(14px, env(safe-area-inset-top)) + 96px);
-  right: max(16px, env(safe-area-inset-right));
-  text-align: right;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #684e35;
 }
 #motion-open:disabled { opacity: 0.65; cursor: default; }
 #motion-open:focus-visible { outline: 2px solid #ffc98a; outline-offset: 3px; }
@@ -182,16 +227,45 @@ html, body {
   font-size: 12px;
   text-shadow: 0 1px 3px #000;
 }
-#combo-cue {
+#combat-readout {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 49px);
+  bottom: calc(max(15px, env(safe-area-inset-bottom)) + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 30px);
+  padding: 8px 16px 10px;
+  border-radius: 4px;
+  background: linear-gradient(to right, transparent, #140f0cd9 12%, #140f0cd9 88%, transparent);
   text-align: center;
-  color: #ffcf92;
-  font-size: 15px;
-  text-shadow: 0 1px 5px #000;
+  text-shadow: 0 1px 3px #000;
 }
+#combat-readout:not([hidden]) + #hint { visibility: hidden; }
+#combat-status { width: 158px; margin: 0 auto; }
+.move-caption { display: flex; justify-content: center; align-items: baseline; gap: 10px; }
+#move-label { color: #ffdaa3; font-size: 16px; }
+#move-phase, #practice-cue { color: #ede1d1; font-size: 12px; }
+#practice-feedback { color: #ffd697; font-size: 15px; }
+#practice-feedback:not(:empty) { margin: 3px 0; }
+#practice-cue:not(:empty) { margin-bottom: 3px; }
+#move-meter {
+  position: relative;
+  height: 5px;
+  margin: 6px 0 4px;
+  background: #4f4236;
+  border-radius: 3px;
+}
+#move-window { position: absolute; left: 0; height: 100%; background: #bc874c; }
+#move-marker {
+  position: absolute;
+  top: -2px;
+  height: 9px;
+  width: 3px;
+  border-radius: 2px;
+  background: #fff0d0;
+  box-shadow: 0 0 3px #000;
+}
+#combo-cue { color: #ffcf92; font-size: 14px; }
 #hint { line-height: 1.7; padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); }
 
 @media (hover: hover) and (pointer: fine) {

@@ -100,3 +100,70 @@ test('one forward drag can walk, run past 60 percent, and return to walking', ()
   g.end(1, 0, 332, 400);
   assert.deepEqual(g.read(401), idle);
 });
+
+test('lateral strokes choose a single technique without claiming diagonal or vertical movement', () => {
+  for (const [dx, technique] of [[-50, 'left'], [50, 'right']]) {
+    const g = createGesture();
+    begin(g);
+    g.move(1, 100 + dx / 2, 108, 40);
+    assert.deepEqual(g.read(40), idle);
+    g.move(1, 100 + dx, 108, 80);
+    assert.deepEqual(g.read(80), { ...idle, technique });
+    g.move(1, 100 - dx, 40, 100);
+    g.end(1, 100, 100, 110);
+    assert.deepEqual(g.read(111), idle);
+  }
+  const g = createGesture();
+  begin(g);
+  g.move(1, 130, 130, 30);
+  g.end(1, 165, 135, 60);
+  assert.deepEqual(g.read(61), idle);
+  begin(g);
+  move(g, -30, 40);
+  g.end(1, 170, 70, 80);
+  assert.deepEqual(g.read(81), idle);
+});
+
+test('a held guard converts once on deliberate lateral or upward travel, even between frames', () => {
+  for (const [x, y, technique] of [[30, 94, 'parry'], [165, 99, 'parry'], [103, 35, 'jump']]) {
+    const g = createGesture();
+    begin(g);
+    g.move(1, x, y, 310);
+    assert.deepEqual(g.read(311), { ...idle, guard: true, technique });
+    g.move(1, 35, 100, 360);
+    assert.deepEqual(g.read(361), { ...idle, guard: true });
+    end(g, 0, 380);
+    assert.deepEqual(g.read(381), idle);
+    begin(g);
+    g.end(1, x, y, 330);
+    assert.deepEqual(g.read(331), { ...idle, technique });
+  }
+});
+
+test('interrupted lateral and guard strokes cannot complete after cancellation', () => {
+  const g = createGesture();
+  begin(g);
+  g.move(1, 125, 103, 50);
+  g.begin(2, 20, 50, 60);
+  g.end(1, 170, 100, 80);
+  g.end(2, 90, 50, 90);
+  assert.deepEqual(g.read(91), idle);
+  begin(g);
+  assert.equal(g.read(310).guard, true);
+  g.drop(1);
+  g.end(1, 160, 100, 400);
+  assert.deepEqual(g.read(401), idle);
+});
+
+test('input event timestamps preserve taps and swipes queued behind a slow rendering frame', () => {
+  const g = createGesture();
+  begin(g);
+  assert.equal(g.read(390).guard, true);
+  g.end(1, 100, 100, 75);
+  assert.deepEqual(g.read(405), { ...idle, attack: true });
+  begin(g);
+  assert.equal(g.read(390).guard, true);
+  g.move(1, 45, 100, 65);
+  g.end(1, 45, 100, 85);
+  assert.deepEqual(g.read(406), { ...idle, technique: 'left' });
+});

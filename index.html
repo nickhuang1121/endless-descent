@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Endless Descent 無限地城</title>
-  <link rel="stylesheet" href="./style.css?v=v3-library">
+  <link rel="stylesheet" href="./style.css?v=combat1">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -18,49 +18,81 @@
       <span id="floor-name">地下 1 層</span>
     </div>
     <canvas id="minimap" width="220" height="220"></canvas>
-    <details id="preview-board">
-      <summary>動畫／劍長</summary>
-      <fieldset id="preview-controls" disabled>
-        <label for="preview-search">搜尋 V3 動畫</label>
-        <input id="preview-search" type="search" placeholder="例如 Attack1、Roll" autocomplete="off" disabled>
-        <label for="preview-animation">預覽動作</label>
-        <select id="preview-animation">
-          <option value="">正常遊玩</option>
-          <optgroup label="遊戲動作（V3）">
-            <option value="Idle">待機</option>
-            <option value="WalkForward">前進</option>
-            <option id="preview-run" value="RunForward">向前跑</option>
-            <option value="WalkBackward">倒退</option>
-            <option value="Guard">防禦</option>
-            <option value="Attack">攻擊一段</option>
-            <option value="Combo">攻擊二段</option>
-            <option value="Finisher">攻擊三段</option>
-            <option value="RollBackward">後翻滾</option>
-          </optgroup>
-          <optgroup id="preview-ip" label="IP · 原地"></optgroup>
-          <optgroup id="preview-rm" label="RM · 根位移片段（原地預覽）"></optgroup>
-        </select>
-        <div id="preview-library-status" role="status"></div>
-        <button id="preview-library-open" type="button" hidden>載入 V3 動畫庫資料夾</button>
-        <input id="preview-library-files" type="file" webkitdirectory multiple hidden>
-        <button id="preview-replay" type="button" disabled>從頭播放</button>
-        <div class="preview-length">
-          <label for="preview-blade">劍刃長度</label>
-          <output id="preview-blade-value" for="preview-blade"></output>
+    <nav id="tools" aria-label="遊戲工具">
+      <details id="combat-guide" name="game-tools">
+        <summary>操作／試招</summary>
+        <div class="tool-panel guide-panel">
+          <div class="practice-controls">
+            <button type="button" id="practice-place">設置練習靶</button>
+            <button type="button" id="practice-clear" hidden>收起靶架</button>
+          </div>
+          <p class="guide-intro">在前方放置三個打點。左右出劍找角度，觀察脈衝練習招架。</p>
+          <dl class="move-list">
+            <dt>基本連擊</dt><dd><span class="touch-only">輕點出劍。</span><span class="desktop-only">滑鼠左鍵出劍。</span>游標進入金色區段時再攻擊，可接至第三段。</dd>
+            <dt>左右斜斬</dt><dd><span class="touch-only">向左或向右橫滑，</span><span class="desktop-only">按 A 向左斬、D 向右斬，</span>把劍帶向側靶。左斬踏前，可再接一段。右斬原地出劍，可再接兩段，也能較早回防。正面連擊時橫滑可轉斜斬。</dd>
+            <dt>回防</dt><dd><span class="touch-only">原地長按防禦。</span><span class="desktop-only">按住右鍵防禦。</span>出現回防提示時可提早收劍防守。</dd>
+            <dt>招架反擊</dt><dd><span class="touch-only">長按架劍後向任一側橫滑。</span><span class="desktop-only">按 F，或按住右鍵再按左鍵。</span>讓招架起手對上練習靶脈衝，成功後再按攻擊可快速追擊。</dd>
+            <dt>跳劈</dt><dd><span class="touch-only">長按架劍後向上滑。</span><span class="desktop-only">按 E。</span>向前躍起，落劍時擊中前方。</dd>
+            <dt>突進斬</dt><dd><span class="touch-only">上拖走路，推過六成行程跑步。跑步鬆手後立即輕點。</span><span class="desktop-only">W 前進，連按兩次 W 並按住跑步。跑動中或剛放開時按左鍵。</span></dd>
+            <dt>後滾追斬</dt><dd><span class="touch-only">下拖倒退，快速下滑後滾。</span><span class="desktop-only">S 倒退，空白鍵後滾。</span>在後滾末段或剛起身時按攻擊，從低位回斬。</dd>
+          </dl>
         </div>
-        <input id="preview-blade" type="range" min="60" max="150" step="1" value="105">
-      </fieldset>
-    </details>
-    <div id="motion-picker">
-      <button id="motion-open" type="button" title="從本機開啟 knight-v3-motion.json" disabled>載入 V3 動畫</button>
-      <input id="motion-file" type="file" accept=".json,application/json" aria-label="選擇本機 V3 動畫檔" hidden>
-      <div id="motion-status" role="status"></div>
-    </div>
+      </details>
+      <details id="preview-board" name="game-tools">
+        <summary>動畫／劍長</summary>
+        <div class="tool-panel preview-panel">
+          <fieldset id="preview-controls" disabled>
+            <label for="preview-search">搜尋 V3 動畫</label>
+            <input id="preview-search" type="search" placeholder="例如 Attack1、Roll" autocomplete="off" disabled>
+            <label for="preview-animation">預覽動作</label>
+            <select id="preview-animation">
+              <option value="">正常遊玩</option>
+              <optgroup label="遊戲動作（V3）">
+                <option value="Idle">待機</option>
+                <option value="WalkForward">前進</option>
+                <option id="preview-run" value="RunForward">向前跑</option>
+                <option value="WalkBackward">倒退</option>
+                <option value="Guard">防禦</option>
+                <option value="Attack">攻擊一段</option>
+                <option value="Combo">攻擊二段</option>
+                <option value="Finisher">攻擊三段</option>
+                <option value="RollBackward">後翻滾</option>
+              </optgroup>
+              <optgroup id="preview-ip" label="IP · 原地"></optgroup>
+              <optgroup id="preview-rm" label="RM · 根位移片段（原地預覽）"></optgroup>
+            </select>
+            <div id="preview-library-status" role="status"></div>
+            <button id="preview-library-open" type="button" hidden>載入 V3 動畫庫資料夾</button>
+            <input id="preview-library-files" type="file" webkitdirectory multiple hidden>
+            <button id="preview-replay" type="button" disabled>從頭播放</button>
+            <div class="preview-length">
+              <label for="preview-blade">劍刃長度</label>
+              <output id="preview-blade-value" for="preview-blade"></output>
+            </div>
+            <input id="preview-blade" type="range" min="60" max="150" step="1" value="105">
+          </fieldset>
+          <a class="atlas-link" href="./docs/combat/animation-atlas.html" target="_blank" rel="noopener">查看 234 段攻擊動畫分解圖 ↗</a>
+          <div id="motion-picker">
+            <button id="motion-open" type="button" title="從本機開啟 knight-v3-motion.json" disabled>載入 V3 動畫</button>
+            <input id="motion-file" type="file" accept=".json,application/json" aria-label="選擇本機 V3 動畫檔" hidden>
+            <div id="motion-status" role="status"></div>
+          </div>
+        </div>
+      </details>
+    </nav>
     <div id="toast"></div>
-    <div id="combo-cue"></div>
+    <div id="combat-readout" hidden>
+      <div id="practice-cue"></div>
+      <div id="practice-feedback" role="status"></div>
+      <div id="combat-status" hidden>
+        <div class="move-caption"><strong id="move-label"></strong><span id="move-phase"></span></div>
+        <div id="move-meter" aria-hidden="true"><span id="move-window"></span><i id="move-marker"></i></div>
+      </div>
+      <div id="combo-cue"></div>
+    </div>
     <div id="hint">
-      <span class="touch-only">輕點攻擊 · 長按防禦<br>上滑走路，推過 60% 跑步 · 下拖倒退 · 快速下滑後滾</span>
-      <span class="desktop-only">W / S 移動 · 連按兩次 W 並按住跑步<br>左鍵攻擊 · 右鍵防禦 · 空白鍵後滾</span>
+      <span class="touch-only">輕點出劍 · 左右滑斜斬 · 長按防禦<br>上拖移動 · 快速下滑後滾</span>
+      <span class="desktop-only">W / S 移動 · 左鍵出劍 · A / D 斜斬<br>右鍵防禦 · 空白鍵後滾</span>
     </div>
   </div>
 
@@ -68,6 +100,6 @@
 
   <div id="loading">生成地城中…</div>
 
-  <script type="module" src="./src/main.js?v=v3-pages"></script>
+  <script type="module" src="./src/main.js?v=combat1"></script>
 </body>
 </html>

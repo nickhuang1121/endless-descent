@@ -7,23 +7,28 @@ import { readKnightMotion } from './packed-knight-motion.js';
 import { addPreviewSword } from './preview-sword.js?v=v3-grip';
 import { createSupportHand } from './support-hand.js?v=v3-legs';
 import { createFootPlacement } from './stair-feet.js';
+import { createBladeTrail } from './blade-trail.js';
 
 const modelUrl = new URL('../../assets/knight.glb?v=v3-pages', import.meta.url);
 const loops = new Set(['Idle', 'WalkForward', 'WalkBackward', 'RunForward']);
 const states = [...loops, 'Guard', 'Attack', 'Combo', 'Finisher', 'RollBackward'];
 
-function createMotionController(rig, clips, settings) {
+export function createMotionController(rig, clips, settings, bundle) {
   const mixer = new THREE.AnimationMixer(rig);
   const tracks = new Map();
-  for (const clip of clips) {
+  const librarySlot = Symbol('preview');
+  function addTrack(clip, key = clip.name) {
     const name = clip.name;
     const action = mixer.clipAction(clip);
     if (!loops.has(name)) {
       action.setLoop(THREE.LoopOnce, 1);
       action.clampWhenFinished = true;
     }
-    tracks.set(name, { action, weight: 0, from: 0 });
+    const track = { action, weight: 0, from: 0 };
+    tracks.set(key, track);
+    return track;
   }
+  for (const clip of clips) addTrack(clip);
   const gaitSpeeds = { WalkForward: settings.forwardGaitSpeed, WalkBackward: settings.backwardGaitSpeed,
     RunForward: settings.runGaitSpeed };
 
@@ -35,16 +40,18 @@ function createMotionController(rig, clips, settings) {
   function setLibraryClip(clip) {
     if (libraryClip) {
       mixer.uncacheClip(libraryClip);
-      tracks.delete(libraryClip.name);
-      if (currentName === libraryClip.name) currentName = undefined;
+      tracks.delete(librarySlot);
+      if (currentName === librarySlot) currentName = undefined;
     }
     libraryClip = clip;
-    tracks.set(clip.name, { action: mixer.clipAction(clip), weight: 0, from: 0 });
+    addTrack(clip, librarySlot);
   }
 
   function update(state, speed, dt, preview) {
-    const track = tracks.get(state.name);
-    if (state.name !== currentName || state.time < track.previousTime || preview !== wasPreview) {
+    const name = preview && libraryClip?.name === state.name ? librarySlot : state.clip ?? state.name;
+    const track = tracks.get(name) ?? addTrack(bundle.clip(name));
+    const time = state.clipTime ?? state.time;
+    if (name !== currentName || time < track.previousTime || preview !== wasPreview) {
       // Capture the actual weights so a quick second transition does not pop.
       for (const slot of tracks.values()) slot.from = slot.weight;
       elapsed = currentName ? 0 : CHARACTER.actionBlendSeconds;
@@ -53,7 +60,7 @@ function createMotionController(rig, clips, settings) {
         (currentName === 'WalkForward' && state.name === 'RunForward') ||
         (currentName === 'RunForward' && state.name === 'WalkForward')
       );
-      currentName = state.name;
+      currentName = name;
       track.action.reset().play();
       if (changeStride) {
         // The two V3 cycles start on opposite feet. Carry the planted foot
@@ -63,7 +70,7 @@ function createMotionController(rig, clips, settings) {
       }
     }
     wasPreview = preview;
-    track.previousTime = state.time;
+    track.previousTime = time;
     elapsed += dt;
     const blend = THREE.MathUtils.clamp(elapsed / CHARACTER.actionBlendSeconds, 0, 1);
     const smoothBlend = blend * blend * (3 - 2 * blend);
@@ -77,7 +84,7 @@ function createMotionController(rig, clips, settings) {
 
     if (preview) {
       track.action.paused = true;
-      track.action.time = state.time;
+      track.action.time = time;
     } else if (gaitSpeeds[state.name]) {
       track.action.setEffectiveTimeScale(Math.min(Math.abs(speed) / gaitSpeeds[state.name], CHARACTER.maxGaitRate));
     } else if (!loops.has(state.name)) {
@@ -86,8 +93,8 @@ function createMotionController(rig, clips, settings) {
       track.action.paused = true;
       const duration = track.action.getClip().duration;
       const loopStart = state.name === 'Guard' && settings.guardLoopStart;
-      track.action.time = loopStart && state.time >= loopStart ?
-        loopStart + (state.time - loopStart) % (duration - loopStart) : Math.min(state.time, duration);
+      track.action.time = loopStart && time >= loopStart ?
+        loopStart + (time - loopStart) % (duration - loopStart) : Math.min(time, duration);
     }
     mixer.update(dt);
   }
@@ -95,7 +102,7 @@ function createMotionController(rig, clips, settings) {
   return {
     update,
     setLibraryClip,
-    duration: (name) => tracks.get(name).action.getClip().duration,
+    duration: (name) => libraryClip?.name === name ? libraryClip.duration : tracks.get(name).action.getClip().duration,
     dispose() {
       mixer.stopAllAction();
       mixer.uncacheRoot(rig);
@@ -127,7 +134,8 @@ export async function loadCharacter(scene) {
   });
   let motion;
   rig.getObjectByName('FP_Katana').visible = false;
-  const { setBladeLength, supportTarget } = addPreviewSword(rig.getObjectByName('RightHand'));
+  const trail = createBladeTrail(scene);
+  const { setBladeLength, supportTarget, sampleBlade } = addPreviewSword(rig.getObjectByName('RightHand'));
   const support = createSupportHand(rig);
   const feet = createFootPlacement(rig);
   const contact = new THREE.Object3D();
@@ -143,6 +151,11 @@ export async function loadCharacter(scene) {
   return {
     object,
     setBladeLength,
+    sampleBlade(base, tip) {
+      if (!motion) return false;
+      sampleBlade(base, tip);
+      return true;
+    },
     motionDuration: (name) => motion.duration(name),
     previewCatalog: bundle?.catalog ?? [],
     async loadPreviewClip(file, id, signal) {
@@ -157,7 +170,8 @@ export async function loadCharacter(scene) {
         clips.push(bundle.clip('RunForward'));
         settings.runGaitSpeed = bundle.settings.runGaitSpeed;
       }
-      const nextMotion = createMotionController(rig, clips, settings);
+      if (bundle) settings.clipDurations = bundle.clipDurations;
+      const nextMotion = createMotionController(rig, clips, settings, bundle);
       support.reset();
       feet.reset();
       motion?.dispose();
@@ -177,6 +191,7 @@ export async function loadCharacter(scene) {
       // actions. A released hand follows the original animation directly.
       const weight = contact.position.x;
       if (weight > 1e-5) support.apply(supportTarget(contact.position.y / weight, palmTarget), weight);
+      trail.update(action, player.floor, dt, object.visible && !preview, sampleBlade);
     },
   };
 }

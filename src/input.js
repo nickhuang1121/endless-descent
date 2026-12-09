@@ -1,8 +1,9 @@
-import { INPUT } from './config.js?v=v3-run';
-import { createGesture } from './gesture.js?v=v3-run';
+import { INPUT } from './config.js?v=combat';
+import { createGesture } from './gesture.js?v=combat';
 
 const FORWARD = new Set(['KeyW', 'ArrowUp']);
 const BACK = new Set(['KeyS', 'ArrowDown']);
+const TECHNIQUES = new Map([['KeyA', 'left'], ['KeyD', 'right'], ['KeyE', 'jump'], ['KeyF', 'parry']]);
 const isMouse = (event) => event.pointerType === 'mouse';
 const isEditing = target => target.closest?.('input, textarea, select, [contenteditable="true"]');
 
@@ -29,6 +30,7 @@ function attachTouch(layer) {
 function attachDesktop(layer) {
   const keys = new Set();
   let guard = false;
+  let technique;
   let attack = false;
   let roll = false;
   let lastWDown = -Infinity;
@@ -36,6 +38,7 @@ function attachDesktop(layer) {
 
   function reset() {
     keys.clear();
+    technique = undefined;
     guard = attack = roll = false;
     lastWDown = -Infinity;
     running = false;
@@ -44,8 +47,11 @@ function attachDesktop(layer) {
   // Pointer Events report the middle of a multi-button chord as pointermove.
   function mouseButtons(event) {
     if (!isMouse(event)) return;
-    if (event.button === 0 && (event.buttons & 1)) attack = true;
     guard = Boolean(event.buttons & 2);
+    if (event.button === 0 && (event.buttons & 1)) {
+      if (guard) technique = 'parry';
+      else attack = true;
+    }
   }
   layer.addEventListener('pointerdown', (event) => {
     if (!isMouse(event)) return;
@@ -76,6 +82,8 @@ function attachDesktop(layer) {
           if (BACK.has(event.code)) running = false;
         }
       }
+    } else if (TECHNIQUES.has(event.code)) {
+      if (!event.repeat) technique = TECHNIQUES.get(event.code);
     } else if (event.code === 'Space') {
       if (!event.repeat) roll = true;
     } else {
@@ -95,7 +103,9 @@ function attachDesktop(layer) {
       const forward = keys.has('KeyW') || keys.has('ArrowUp');
       const back = keys.has('KeyS') || keys.has('ArrowDown');
       const command = { axis: Number(forward) - Number(back), runAmount: Number(running), guard, attack, roll };
+      if (technique) command.technique = technique;
       attack = roll = false;
+      technique = undefined;
       return command;
     },
   };
@@ -114,8 +124,11 @@ export function createInput({ layer }) {
       const a = desktop.read();
       const b = touch.read(performance.now());
       const movement = a.axis ? a : b;
-      return { axis: movement.axis, runAmount: movement.runAmount, guard: a.guard || b.guard,
+      const command = { axis: movement.axis, runAmount: movement.runAmount, guard: a.guard || b.guard,
         attack: a.attack || b.attack, roll: a.roll || b.roll };
+      const technique = a.technique ?? b.technique;
+      if (technique) command.technique = technique;
+      return command;
     },
   };
 }

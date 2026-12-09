@@ -31,13 +31,15 @@ export function createKnightMotion(metadata, buffer, nodes) {
   }
 
   const catalog = [];
-  for (const { name: id } of metadata.clips) {
+  const clipDurations = {};
+  for (const { name: id, duration } of metadata.clips) {
     if (!id.includes('/')) continue;
     const [mode, name] = id.split('/');
     catalog.push({ id, mode, name });
+    clipDurations[id] = duration;
   }
   return {
-    clip, catalog,
+    clip, catalog, clipDurations,
     settings: {
       ...metadata.settings,
       attackSeconds: records.get('Attack').duration,

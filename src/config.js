@@ -78,6 +78,8 @@ export const INPUT = {
   rollWindowMs: 170,
   rollSpeedPxMs: 0.65,
   verticalBias: 1.2,
+  horizontalBias: 1.5,
+  techniquePx: 44,
 };
 
 export const MAX_FRAME_SECONDS = 0.05;

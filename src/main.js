@@ -1,12 +1,14 @@
 import { DISPLAY, DUNGEON, MAX_FRAME_SECONDS } from './config.js';
-import { createGame } from './game/game.js?v=v3-run';
+import { createGame } from './game/game.js?v=combat1';
 import { PATH } from './game/path.js';
-import { createInput } from './input.js?v=v3-run';
+import { createInput } from './input.js?v=combat1';
 import { createHud } from './ui/hud.js';
 import { createMinimap } from './ui/minimap.js';
 import { createPreviewBoard } from './ui/preview-board.js?v=v3-pages';
 import { createCameraRig } from './view/camera.js?v=sword-v3';
-import { loadCharacter } from './view/character.js?v=v3-pages';
+import { loadCharacter } from './view/character.js?v=combat1';
+import { createPractice } from './view/practice.js';
+import { createCombatHud } from './ui/combat-hud.js';
 import { createWorldView } from './view/world.js';
 
 const $ = (id) => document.getElementById(id);
@@ -37,6 +39,10 @@ async function start() {
   const motionStatus = $('motion-status');
   const previewControls = $('preview-controls');
   let motionReady = false;
+  const practice = createPractice(view.scene, character);
+  const combatHud = createCombatHud({ place: () => practice.place(player), clear: practice.clear });
+  let impactTime = 0;
+  let lastImpactSwing = -1;
 
   async function loadMotion(file, missingMessage) {
     motionButton.disabled = true;
@@ -44,6 +50,8 @@ async function start() {
     try {
       const settings = await character.loadSwordV3(file);
       game.setMotionSettings(settings);
+      practice.clear();
+      impactTime = 0;
       previewBoard.reset();
       motionReady = true;
       previewControls.disabled = false;
@@ -77,22 +85,39 @@ async function start() {
   }, character);
   hud.update(player.floor, 0);
   const drawMinimap = createMinimap($('minimap'));
-  const comboCue = $('combo-cue');
-  let previousStrike = 0;
-
   view.start((elapsed) => {
     const dt = Math.min(elapsed, MAX_FRAME_SECONDS);
     const command = input.read();
     const preview = motionReady ? previewBoard.sample(dt) : null;
-    if (motionReady && !preview) game.update(command, dt);
-    hud.update(player.floor, motionReady && (preview || command.axis || command.guard || command.attack || command.roll) ? 1 : 0);
-    const nextStrike = motionReady && !preview ? game.nextStrike : 0;
-    if (nextStrike !== previousStrike) {
-      comboCue.textContent = nextStrike ? `可接第 ${nextStrike} 段` : '';
-      previousStrike = nextStrike;
+    hud.update(player.floor, motionReady && (preview || practice.enabled || command.axis || command.guard ||
+      command.attack || command.roll || command.technique) ? 1 : 0);
+
+    // Sample fast cuts between rendered frames. A short slowdown on contact
+    // preserves the input buffer and gives visual weight to a confirmed hit.
+    const steps = practice.enabled && !preview ? Math.max(1, Math.ceil(dt * 60)) : 1;
+    let practiceState;
+    for (let i = 0; i < steps; i++) {
+      const step = dt / steps;
+      const slowed = Math.min(step, impactTime);
+      impactTime -= slowed;
+      const gameDt = step - slowed * 0.65;
+      if (motionReady && !preview) game.update(command, gameDt);
+      cameraRig.update(player, gameDt);
+      character.update(player, preview ?? game.action, gameDt, cameraRig, Boolean(preview));
+      practiceState = practice.update(player, game.action, gameDt, {
+        active: game.action.active,
+        parry: game.action.name === 'Parry' && game.action.time >= 0.035 && game.action.time <= 0.24,
+        paused: !motionReady || Boolean(preview),
+      });
+      if (practiceState.parried) game.confirmParry();
+      if (practiceState.hit && game.action.serial !== lastImpactSwing) {
+        lastImpactSwing = game.action.serial;
+        impactTime = 0.055;
+      }
+      command.roll = command.attack = false;
+      command.technique = undefined;
     }
-    cameraRig.update(player, dt);
-    character.update(player, preview ?? game.action, dt, cameraRig, Boolean(preview));
+    combatHud.update(game.combatStatus(), practiceState, Boolean(preview));
     drawMinimap(player.u);
     view.render(dt);
   });

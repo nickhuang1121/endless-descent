@@ -54,5 +54,11 @@ export function addPreviewSword(hand) {
   function supportTarget(distanceBelowGuardCm, out) {
     return out.set(0, guardHeight - distanceBelowGuardCm / 100, 0).applyMatrix4(shape.matrix);
   }
-  return { setBladeLength, supportTarget };
+  function sampleBlade(base, apex) {
+    shape.updateWorldMatrix(true, false);
+    base.set(0, bladeRoot, 0).applyMatrix4(shape.matrixWorld);
+    apex.set(0, tip.position.y + tipLength / 2, 0).applyMatrix4(shape.matrixWorld);
+  }
+
+  return { setBladeLength, supportTarget, sampleBlade };
 }
