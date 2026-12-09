@@ -2,17 +2,14 @@ import * as THREE from './three.js';
 import { GLTFLoader } from '../../vendor/addons/loaders/GLTFLoader.js';
 import { CHARACTER } from '../config.js';
 import { pathFrame } from '../game/path.js';
-import { readSwordV3, readSwordV3Preview } from './sword-v3.js?v=v3-pages';
-import { readKnightMotion } from './packed-knight-motion.js?v=play1';
-import { addPreviewSword } from './preview-sword.js?v=knights1';
+import { loadV3Motion } from './packed-knight-motion.js?v=native1';
+import { loadCompressedAsset } from './compressed-asset.js?v=native1';
+import { addPreviewSword } from './preview-sword.js?v=native1';
 import { createSupportHand } from './support-hand.js?v=v3-legs';
-import { createFootPlacement } from './stair-feet.js?v=knights1';
-import { createBladeTrail } from './blade-trail.js?v=knights1';
+import { createFootPlacement } from './stair-feet.js?v=native1';
+import { createBladeTrail } from './blade-trail.js?v=native1';
 
-const modelUrls = new Map([
-  ['legacy', new URL('../../assets/play/legacy.glb?v=play1', import.meta.url)],
-  ['v3', new URL('../../assets/play/v3.glb?v=play1', import.meta.url)],
-]);
+const defaultSkin = new URL('../../assets/play/v3.glb?v=native1', import.meta.url);
 const loops = new Set(['Idle', 'WalkForward', 'WalkBackward', 'RunForward']);
 const states = [...loops, 'Guard', 'Attack', 'Combo', 'Finisher', 'RollBackward'];
 
@@ -39,19 +36,6 @@ export function createMotionController(rig, clips, settings, bundle) {
   let wasPreview = false;
   let elapsed = 0;
   let libraryClip;
-  let resumeClock = false;
-
-  function restart() {
-    mixer.stopAllAction();
-    for (const track of tracks.values()) {
-      track.from = track.weight = 0;
-      track.previousTime = undefined;
-    }
-    currentName = undefined;
-    wasPreview = false;
-    resumeClock = true;
-  }
-
   function setLibraryClip(clip) {
     if (libraryClip) {
       mixer.uncacheClip(libraryClip);
@@ -111,21 +95,12 @@ export function createMotionController(rig, clips, settings, bundle) {
       track.action.time = loopStart && time >= loopStart ?
         loopStart + (time - loopStart) % (duration - loopStart) : Math.min(time, duration);
     }
-    // One-shots and preview clips already sample the simulation clock above.
-    // A returning gait starts at the current action phase instead of its
-    // previous cached walk/run time. Normal playback still integrates speed.
-    if (resumeClock && !preview && loops.has(state.name)) {
-      const rate = gaitSpeeds[state.name] ? track.action.timeScale : 1;
-      track.action.time = (time * rate) % track.action.getClip().duration;
-    }
-    mixer.update(resumeClock ? 0 : dt);
-    resumeClock = false;
+    mixer.update(dt);
   }
 
   return {
     update,
     setLibraryClip,
-    restart,
     duration: (name) => libraryClip?.name === name ? libraryClip.duration : tracks.get(name).action.getClip().duration,
     dispose() {
       mixer.stopAllAction();
@@ -143,50 +118,49 @@ function addTorchLighting(anchor) {
   anchor.add(skylight, key, key.target, rim, rim.target);
 }
 
-async function loadPlayableModel(url, onProgress) {
-  const loader = new GLTFLoader();
-  if (typeof DecompressionStream === 'function') {
-    const gzip = new URL(url);
-    gzip.pathname += '.gz';
-    let bytes;
-    try {
-      const compressed = await new THREE.FileLoader().setResponseType('arraybuffer')
-        .loadAsync(gzip.href, onProgress);
-      // A host with Content-Encoding: gzip has already unwrapped the body.
-      if (new Uint8Array(compressed, 0, 2)[0] === 0x1f) {
-        const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
-        bytes = await new Response(stream).arrayBuffer();
-      } else if (new DataView(compressed).getUint32(0, true) === 0x46546c67) {
-        bytes = compressed;
-      }
-    } catch { /* The raw GLB serves browsers or hosts without working gzip support. */ }
-    if (bytes) return loader.parseAsync(bytes, new URL('.', url).href);
+export function assertV3Skeleton(rig, restSha256, bundle) {
+  if (restSha256 !== bundle.restSha256) {
+    throw new Error('Skin rest pose does not match the V3 motion library');
   }
-  return loader.loadAsync(url.href, onProgress);
+  const bones = new Map();
+  rig.traverse(node => {
+    if (!node.isBone) return;
+    if (bones.has(node.name)) throw new Error('Duplicate V3 bone ' + node.name);
+    bones.set(node.name, node);
+  });
+  if (!bones.size || bones.size !== bundle.jointNames.length || bundle.restJoints?.length !== bones.size ||
+      bundle.jointNames.some(name => !bones.has(name))) {
+    throw new Error('Skin joints do not match the V3 motion library');
+  }
+  rig.updateMatrixWorld(true);
+  for (const [name, parentName, rest] of bundle.restJoints) {
+    const bone = bones.get(name);
+    let parent = bone?.parent;
+    while (parent && !parent.isBone) parent = parent.parent;
+    if (!bone || (parent?.name ?? null) !== parentName ||
+        rest.some((value, i) => Math.abs(bone.matrixWorld.elements[i] - value) > 1e-6)) {
+      throw new Error('Skin bind frame does not match V3 bone ' + name);
+    }
+  }
 }
 
-export async function loadCharacter(scene, variant = 'legacy', onProgress) {
-  const modelUrl = modelUrls.get(variant);
-  if (!modelUrl) throw new Error('Unknown character variant: ' + variant);
-  const { scene: rig, parser } = await loadPlayableModel(modelUrl, onProgress);
-  const bundle = await readKnightMotion(parser, modelUrl);
-  if (variant === 'v3' && (!parser.json.extras?.v3Master?.rest || !bundle)) {
-    throw new Error('V3 character requires its native skeleton and embedded gameplay motion');
-  }
+export async function loadCharacter(scene, onProgress, skin = defaultSkin) {
+  const skinUrl = new URL(skin, defaultSkin);
+  const loader = new GLTFLoader();
+  const [{ scene: rig, parser }, bundle] = await Promise.all([
+    loadCompressedAsset(skinUrl, bytes => loader.parseAsync(bytes, new URL('.', skinUrl).href), onProgress),
+    loadV3Motion(),
+  ]);
+  assertV3Skeleton(rig, parser.json.extras?.v3Master?.rest, bundle);
   const object = new THREE.Group();
-  object.name = variant === 'legacy' ? 'Knight' : 'V3Knight';
+  object.name = 'V3Knight';
   object.add(rig);
-  for (const name of ['FP_KnightArms', 'FP_Katana']) {
-    const firstPersonMesh = rig.getObjectByName(name);
-    if (firstPersonMesh) firstPersonMesh.visible = false;
-  }
   rig.traverse((part) => {
     if (!part.isMesh) return;
     // These few animated parts always surround the camera target. Avoid binding
     // frustum culling to a bounding sphere measured in a different pose.
     part.frustumCulled = false;
   });
-  let motion;
   const { setBladeLength, supportTarget, sampleBlade } = addPreviewSword(rig.getObjectByName('RightHand'));
   const support = createSupportHand(rig);
   const feet = createFootPlacement(rig);
@@ -197,67 +171,35 @@ export async function loadCharacter(scene, variant = 'legacy', onProgress) {
   setBladeLength(105);
   object.visible = false;
   addTorchLighting(object);
+  const settings = { ...bundle.settings, clipDurations: bundle.clipDurations };
+  const motion = createMotionController(rig, states.map(name => bundle.clip(name)), settings, bundle);
   scene.add(object);
   const trail = createBladeTrail(scene);
-  let active = true;
 
   const frame = {};
   return {
     object,
-    variant,
-    setActive(value) {
-      if (active === value) return;
-      active = value;
-      if (active) {
-        support.reset();
-        feet.reset(true);
-        motion?.restart();
-      } else {
-        object.visible = false;
-        trail.clear();
-      }
-    },
+    settings,
     setBladeLength,
     sampleBlade(base, tip) {
-      if (!active || !motion) return false;
       sampleBlade(base, tip);
       return true;
     },
     motionDuration: (name) => motion.duration(name),
-    previewCatalog: bundle?.catalog ?? [],
-    async loadPreviewClip(file, id, signal) {
-      if (file && variant === 'v3') throw new Error('V3 uses its embedded source animation library');
-      const owner = motion;
-      const clip = file ? await readSwordV3Preview(file, rig, id) : await bundle.loadClip(id, signal);
-      if (!signal.aborted && owner === motion && active) owner.setLibraryClip(clip);
-    },
-    async loadSwordV3(file) {
-      if (file && variant === 'v3') throw new Error('V3 uses its embedded motion bank');
-      if (!file && !bundle) throw new Error('Knight motion is missing from the model');
-      const { animations: clips, settings } = file ? await readSwordV3(file, rig, states) :
-        { animations: states.map(name => bundle.clip(name)), settings: { ...bundle.settings } };
-      if (!settings.runGaitSpeed && bundle) {
-        clips.push(bundle.clip('RunForward'));
-        settings.runGaitSpeed = bundle.settings.runGaitSpeed;
-      }
-      if (bundle) settings.clipDurations = bundle.clipDurations;
-      const nextMotion = createMotionController(rig, clips, settings, bundle);
-      support.reset();
-      feet.reset();
-      motion?.dispose();
-      motion = nextMotion;
-      return settings;
+    previewCatalog: bundle.catalog,
+    async loadPreviewClip(id, signal) {
+      const clip = await bundle.loadClip(id, signal);
+      if (!signal?.aborted) motion.setLibraryClip(clip);
     },
     update(player, action, dt, cameraRig, preview = false) {
-      if (!active) return;
       pathFrame(player.u, frame);
       object.position.set(frame.x, frame.y, frame.z);
       object.rotation.y = Math.atan2(frame.tx, frame.tz);
-      object.visible = Boolean(motion) && cameraRig.showFullBody;
+      object.visible = cameraRig.showFullBody;
       support.reset();
       feet.reset();
-      motion?.update(action, player.speed, dt, preview);
-      if (motion) feet.apply(object, frame, player.u, dt, action.name);
+      motion.update(action, player.speed, dt, preview);
+      feet.apply(object, frame, player.u, dt, action.name);
       // The mixer blends both contact weight and weighted distance across
       // actions. A released hand follows the original animation directly.
       const weight = contact.position.x;

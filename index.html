@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Endless Descent 無限地城</title>
-  <link rel="stylesheet" href="./style.css?v=play1">
+  <link rel="stylesheet" href="./style.css?v=native1">
   <link rel="modulepreload" href="./vendor/three.module.min.js">
   <link rel="modulepreload" href="./vendor/addons/loaders/GLTFLoader.js">
 </head>
@@ -64,8 +64,6 @@
               <optgroup id="preview-rm" label="RM · 根位移片段（原地預覽）"></optgroup>
             </select>
             <div id="preview-library-status" role="status"></div>
-            <button id="preview-library-open" type="button" hidden>載入 V3 動畫庫資料夾</button>
-            <input id="preview-library-files" type="file" webkitdirectory multiple hidden>
             <button id="preview-replay" type="button" disabled>從頭播放</button>
             <div class="preview-length">
               <label for="preview-blade">劍刃長度</label>
@@ -73,17 +71,9 @@
             </div>
             <input id="preview-blade" type="range" min="60" max="150" step="1" value="105">
           </fieldset>
-          <a class="atlas-link" href="./docs/combat/animation-atlas.html" target="_blank" rel="noopener">查看 234 段攻擊動畫分解圖 ↗</a>
-          <div id="motion-picker">
-            <button id="motion-open" type="button" title="從本機開啟 knight-v3-motion.json" disabled>載入 V3 動畫</button>
-            <input id="motion-file" type="file" accept=".json,application/json" aria-label="選擇本機 V3 動畫檔" hidden>
-            <div id="motion-status" role="status"></div>
-          </div>
         </div>
       </details>
-      <button type="button" id="knight-switch" aria-label="使用 V3 原始骨架與動畫" aria-pressed="false" title="切換至 V3 原始骨架與動畫" disabled>騎士：重定向</button>
     </nav>
-    <div id="knight-status" role="status"></div>
     <div id="toast"></div>
     <div id="combat-readout" hidden>
       <div id="practice-cue"></div>
@@ -114,7 +104,7 @@
     const message = document.getElementById('loading-message');
     const retry = document.getElementById('loading-retry');
     retry.addEventListener('click', () => location.reload());
-    import('./src/main.js?v=play1').then(({ start }) => start()).catch(error => {
+    import('./src/main.js?v=native1').then(({ start }) => start()).catch(error => {
       if (retry.hidden) message.textContent = '遊戲啟動失敗，請重新載入。';
       retry.hidden = false;
       document.getElementById('loading-progress').hidden = true;

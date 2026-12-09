@@ -1,8 +1,7 @@
 import * as THREE from './three.js';
 
 export function addPreviewSword(hand) {
-  // SK_Mannequin's Weapon socket and SM_Sword, expressed in the knight's
-  // RightHand frame by matching the same V3 idle, guard and swing frames.
+  // Sword socket measured in the V3 master RightHand frame.
   // The original sword points down mesh -Z, with the crossguard along mesh Y.
   const crossguard = new THREE.Vector3(0.200781, -0.962613, -0.181832).normalize();
   const bladeAxis = new THREE.Vector3(0.946161, 0.142442, 0.290673).normalize();
@@ -14,15 +13,6 @@ export function addPreviewSword(hand) {
   shape.position.set(0.0896133, 0.0908294, 0.0514662)
     .addScaledVector(bladeAxis, -guardHeight).multiplyScalar(unitsPerMeter);
   shape.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(crossguard, bladeAxis, faceNormal));
-  // V3 imports may use a different wrist basis. The offline exporter measures
-  // this rigid transform from the corresponding knuckles in the rest pose.
-  const frame = hand.userData.v3SwordFrame;
-  if (frame) {
-    const rotation = new THREE.Quaternion().fromArray(frame.rotation);
-    shape.position.applyQuaternion(rotation)
-      .addScaledVector(new THREE.Vector3().fromArray(frame.translation), unitsPerMeter);
-    shape.quaternion.premultiply(rotation);
-  }
   shape.scale.setScalar(unitsPerMeter);
   shape.updateMatrix();
   hand.add(shape);

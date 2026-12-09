@@ -6,7 +6,7 @@
 
 在遊戲左上「操作／試招」選「設置練習靶」，三個打點會立在騎士前方。橫滑能決定劍路，續攻時機和站位會改變能碰到哪些靶。可以就地重設、收起靶架，或繼續原本的地城探索。
 
-[逐系列動畫研究](docs/combat-research.md) · [可搜尋的 234 段動畫分解圖](docs/combat/animation-atlas.html) · [逐段量測表](docs/combat/attack-measurements.csv)
+可在「動畫／劍長」用招式名稱搜尋原始 V3 動作，再用練習靶比較命中範圍。[雙手劍操作與動作命名](docs/combat-research.md)
 
 ## 啟動與操作
 
@@ -43,34 +43,27 @@ python3 -m http.server 3000
 
 遊戲左上的「動畫／劍長」面板可搜尋並切換 V3 的 471 段片段，按 IP 和 RM 分組。RM 片段保留姿勢、轉身和垂直動作，預覽時固定平面位置。選「正常遊玩」或收起面板即可恢復操作。劍刃長度可即時調整，劍柄維持固定尺寸，選擇會保存在目前的瀏覽器。
 
-Three.js 隨專案放在 `vendor/`。GitHub Pages 直接發布包含 `index.html`、`style.css`、`src/`、`assets/`、`vendor/` 和 `docs/combat/` 的目錄即可。資源使用相對路徑，支援專案子路徑。
+### V3 騎士與 GitHub Pages
 
-### V3 動畫與 GitHub Pages
+遊戲直接載入綁在 V3 原始 65 骨骨架的板甲騎士。角色 GLB 包含外觀、蒙皮和原始 Rest Pose。網頁依關節名稱、階層與綁定矩陣檢查角色與共用動作庫是否相容。其他符合相同骨架的角色可以各自播放動作，並共用已下載的動畫資料。[開啟遊戲](https://nickhuang1121.github.io/endless-descent/) · [資源盤點與驗收](docs/knight-assets.md)
 
-手機可直接開啟 [GitHub Pages 試玩版](https://nickhuang1121.github.io/endless-descent/)。開場先顯示地城與「騎士：重定向」的下載進度。按左上角的騎士按鈕可切換至「騎士：V3 原始」，第一次切換時才下載該角色。每位騎士的遊戲版模型包含自己的骨架和所有實戰動作。「動畫／劍長」可選 471 段預覽動作，選到額外片段時才下載對應的動作檔。可以在同一個樓層、同一個練習靶或同一段動畫預覽中比較兩套角色。
+`assets/knight-v3.glb` 是高畫質製作模型，`assets/source/v3-motion.json` 與 `v3-motion.bin` 保存完整 V3 動作資料。網頁使用 `assets/play/` 下的精簡模型、共用的實戰動作及按需下載的預覽動作。遊戲播放待機、走跑和防禦時會取樣靴底，在樓梯上分別對齊左右腳踩到的踏面。[動畫來源](https://gamedev-hero.itch.io/two-handed-sword-animation-v3) · [授權](https://itch.io/blog/1578239/animation-asset-license)
 
-重定向版在轉接時會依騎士的大腿和小腿長度重算膝蓋彎曲，讓前腳掌跟隨原始 Mixamo FBX 的位置和旋轉。騎士的靴尖綁在腳趾骨上。遊戲播放待機、走跑和防禦時會取樣靴底，在樓梯上分別對齊左右腳踩到的踏面。
-
-原始 FBX 與轉接用的中間檔留在本機，發布檔把動作嵌入遊戲角色。[動畫來源](https://gamedev-hero.itch.io/two-handed-sword-animation-v3) · [Game Dev Hero 授權](https://itch.io/blog/1578239/animation-asset-license)
-
-若更新骨架或動畫來源，以 Blender 4.2 以上從 Mixamo 檔案重建網頁使用的動作檔。macOS 指令如下。
+使用已安裝 Pillow 的 Python 3 和 Node.js 安裝建置依賴。更新製作模型後執行：
 
 ```sh
-/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
-  --python-exit-code 1 --python scripts/retarget-sword-v3.py -- \
-  '素材庫_不要同步git/TwoHandedSwordAnimationV3_Mixamo' assets/knight.glb \
-  assets/animations/v3/gameplay.json --library assets/animations/v3/library
-python3 scripts/pack-knight-motion.py assets/knight.glb assets/animations/v3
+npm ci --prefix scripts/play-mesh --ignore-scripts
+python3 scripts/build-play-assets.py
 ```
 
-更新任一完整模型（`assets/knight.glb` 或 `assets/knight-v3.glb`）後，使用已安裝 Pillow 的 Python 執行 `python3 scripts/build-play-assets.py`，並一併發布產生的 `assets/play/`。支援 gzip 解壓縮的瀏覽器優先下載壓縮模型，其餘瀏覽器直接載入同一份精簡 GLB。
-
-左手握柄的位置與放手時機取自原版 Unreal 示範，已隨各段網頁動畫匯出。若原版動畫包更新，可先以 .NET 9 重新擷取接觸資料，再執行上方的 Blender 指令。
+從專案根目錄產生可部署的靜態網站。輸出路徑須為空或尚未建立的目錄：
 
 ```sh
-dotnet run --project scripts/ue-support-grip -- \
-  /path/to/TwoHandSwordAnimV3 scripts/v3-support-grip.json
+python3 scripts/export-pages.py /tmp/endless-descent-site
+python3 -m http.server 3000 --directory /tmp/endless-descent-site
 ```
+
+GitHub Pages 使用 `_config.yml` 篩選遊戲檔案。網頁包含 Three.js、角色和共用動作庫。Pages 的模型與場景貼圖每邊最多 1024 像素，包含 GLB 的內嵌貼圖。縮小時維持長寬比，小圖沿用原尺寸或依材質用途縮小。製作資源、測試及驗收報告保存在專案中。
 
 ## 模組職責
 
@@ -105,11 +98,9 @@ dotnet run --project scripts/ue-support-grip -- \
 | Guard | `Defense_Start_IP` 接上循環的 `Defense_Idle_IP` |
 | RollBackward | `Roll_Bw_RM`。後退距離由核心依 V3 曲線更新 `u`，最多 4.67 公尺，到入口為止 |
 
-中世紀騎士網格綁定到遊戲現有的 65 骨骨架，雙手手甲會跟隨十指彎曲。`assets/knight.glb` 包含網格、骨架、右手武器掛點與 V3 遊戲動作資料。
+中世紀騎士直接使用 V3 原始骨架。右手的掛點和手套蒙皮跟隨動畫，動作時間由遊戲模擬控制。
 
 試玩用的佔位劍對齊原版示範角色右手的 `Weapon` 掛點。劍尖與護手方向取自 `SM_Sword`，左手依每格握點做雙節手臂 IK，原動畫放手時解除修正。第三人稱鏡頭以地城實際幾何查詢遮擋，靠近石柱及樓梯會縮短鏡距，離開後平滑拉遠。
-
-舊版武士的驗收圖涵蓋棚拍、原版對照、動作及遊戲內視角。[六角度棚拍](docs/art/samurai-studio.jpg) · [P1 與 P1.1 對照](docs/art/samurai-comparison.jpg) · [動作取樣](docs/art/samurai-motion.jpg) · [地城實機畫面](docs/art/samurai-gameplay.jpg)
 
 試招模式會針對固定靶進行劍身掃掠與防禦時機判定。敵人、角色數值及對敵傷害屬於後續階段。開發時以 `window.__descent` 查看路徑距離、樓層、角色狀態與相機。
 

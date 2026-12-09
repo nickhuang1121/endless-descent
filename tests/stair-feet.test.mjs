@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { motion } from './helpers/knight-motion.mjs';
-import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
+import { loadRig, motion } from './helpers/knight-motion.mjs';
 import { DUNGEON } from '../src/config.js';
 import { PATH, pathFrame } from '../src/game/path.js';
 import { createFootPlacement } from '../src/view/stair-feet.js';
 import * as THREE from '../src/view/three.js';
 
-const asset = name => readFileSync(new URL(`../assets/${name}`, import.meta.url));
 const stepDepth = DUNGEON.STAIR_RUN / DUNGEON.STEPS;
 const stepRise = DUNGEON.STAIR_RISE / DUNGEON.STEPS;
 
@@ -21,13 +18,9 @@ function surface(u) {
 }
 
 async function place(name, frameIndex, u) {
-  const bytes = asset('knight.glb');
-  const loader = new GLTFLoader().register(() => ({
-    name: 'HeadlessMaterial', loadMaterial: async () => new THREE.MeshBasicMaterial(),
-  }));
-  const { scene: rig } = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '');
+  const rig = await loadRig();
   const root = new THREE.Group().add(rig);
-  const clip = motion.clip(name);
+  const clip = await motion.loadClip(name);
   for (const track of clip.tracks) {
     const [bone, property] = track.name.split('.');
     rig.getObjectByName(bone)?.[property].fromArray(track.values, frameIndex * (property === 'position' ? 3 : 4));
@@ -39,16 +32,21 @@ async function place(name, frameIndex, u) {
   root.updateMatrixWorld(true);
 
   const armor = rig.getObjectByName('TP_KnightArmor');
-  const bind = armor.geometry.attributes.position;
+  const restToMetres = new THREE.Matrix4().fromArray(armor.userData.v3RestToMetres);
   const gaps = [Infinity, Infinity];
-  const point = new THREE.Vector3();
-  for (let i = 0; i < bind.count; i++) {
-    if (bind.getY(i) > 0.145) continue;
-    armor.getVertexPosition(i, point).applyMatrix4(armor.matrixWorld);
-    const along = u + (point.x - frame.x) * frame.tx + (point.z - frame.z) * frame.tz;
-    const side = bind.getX(i) > 0 ? 0 : 1;
-    gaps[side] = Math.min(gaps[side], point.y - surface(along));
-  }
+  const rest = new THREE.Vector3(), point = new THREE.Vector3();
+  armor.traverse(mesh => {
+    if (!mesh.isSkinnedMesh) return;
+    const bind = mesh.geometry.attributes.position;
+    for (let i = 0; i < bind.count; i++) {
+      rest.fromBufferAttribute(bind, i).applyMatrix4(restToMetres);
+      if (rest.y > 0.145) continue;
+      mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld);
+      const along = u + (point.x - frame.x) * frame.tx + (point.z - frame.z) * frame.tz;
+      const side = rest.x > 0 ? 0 : 1;
+      gaps[side] = Math.min(gaps[side], point.y - surface(along));
+    }
+  });
   return { gaps, bodyOffset: root.position.y - frame.y };
 }
 

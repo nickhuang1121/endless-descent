@@ -1,26 +1,12 @@
 import assert from 'node:assert/strict';
-import { model, motion } from './helpers/knight-motion.mjs';
+import { loadRig, motion } from './helpers/knight-motion.mjs';
 import test from 'node:test';
 import * as THREE from '../src/view/three.js';
 import { addPreviewSword } from '../src/view/preview-sword.js';
 import { createSupportHand } from '../src/view/support-hand.js';
 
-function loadRig() {
-  function build(index) {
-    const node = model.nodes[index];
-    const bone = new THREE.Bone();
-    bone.name = node.name;
-    if (node.translation) bone.position.fromArray(node.translation);
-    if (node.rotation) bone.quaternion.fromArray(node.rotation);
-    if (node.scale) bone.scale.fromArray(node.scale);
-    for (const child of node.children ?? []) bone.add(build(child));
-    return bone;
-  }
-  return build(model.scenes[0].nodes[0]);
-}
-
-function sample(rig, name, frame) {
-  for (const track of motion.clip(`IP/${name}`).tracks) {
+async function sample(rig, name, frame) {
+  for (const track of (await motion.loadClip(`IP/${name}`)).tracks) {
     const [node, property] = track.name.split('.');
     const bone = rig.getObjectByName(node);
     if (bone) bone[property].fromArray(track.values, frame * (property === 'position' ? 3 : 4));
@@ -31,8 +17,8 @@ function near(actual, expected, tolerance = 0.0001) {
   assert.ok(actual.distanceTo(expected) < tolerance, `${actual.toArray()} vs ${expected.toArray()}`);
 }
 
-test('the blade and guard follow the V3 weapon socket through poses and length changes', () => {
-  const rig = loadRig();
+test('the blade and guard follow the V3 weapon socket through poses and length changes', async () => {
+  const rig = await loadRig();
   const hand = rig.getObjectByName('RightHand');
   const sword = addPreviewSword(hand);
   const guard = hand.getObjectByName('PreviewGuard');
@@ -42,7 +28,7 @@ test('the blade and guard follow the V3 weapon socket through poses and length c
   const axis = new THREE.Vector3(0.946161, 0.142442, 0.290673);
   const across = new THREE.Vector3(0.200781, -0.962613, -0.181832);
   for (const pose of ['Idle1', 'Defense_Idle', 'Attack1_Stage1']) {
-    sample(rig, pose, 8);
+    await sample(rig, pose, 8);
     for (const length of [60, 150]) {
       sword.setBladeLength(length);
       const base = new THREE.Vector3(), apex = new THREE.Vector3();
@@ -69,9 +55,9 @@ function leftPalm(rig) {
   return palm;
 }
 
-test('the support hand reaches a grip without twisting the wrist and releases to the sampled pose', () => {
-  const rig = loadRig();
-  sample(rig, 'Defense_Idle', 8);
+test('the support hand reaches a grip without twisting the wrist and releases to the sampled pose', async () => {
+  const rig = await loadRig();
+  await sample(rig, 'Defense_Idle', 8);
   const right = rig.getObjectByName('RightHand');
   const wrist = rig.getObjectByName('LeftHand');
   const target = addPreviewSword(right).supportTarget(20, new THREE.Vector3());

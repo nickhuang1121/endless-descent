@@ -31,20 +31,13 @@ export function createPractice(scene, character) {
   scene.add(group);
   const base = new THREE.Vector3(), tip = new THREE.Vector3();
 
-  let bladeChanged = false;
   return {
-    setCharacter(next) {
-      bladeChanged = character !== next;
-      character = next;
-    },
     place: model.place,
     clear() { model.clear(); group.visible = false; },
     get enabled() { return model.state.enabled; },
     update(player, action, dt, options) {
       if (!model.state.enabled) return model.state;
-      // A blade sweep must never join endpoints sampled on two different rigs.
-      const blade = !bladeChanged && !options.paused && options.active && character.sampleBlade(base, tip);
-      bladeChanged = false;
+      const blade = !options.paused && options.active && character.sampleBlade(base, tip);
       const state = model.update(player, action, dt, { ...options, base: blade ? base : null, tip });
       group.visible = state.visible;
       if (group.visible) {

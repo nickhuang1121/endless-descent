@@ -30,19 +30,9 @@ export function createGame() {
     action.active = Boolean(move?.active && action.time >= move.active[0] && action.time <= move.active[1]);
   }
 
-  function setMotionSettings(profile, { preserveAction = false } = {}) {
-    const roll = action.name === 'RollBackward';
-    const oldDuration = roll ? settings.rollSeconds : moves?.[action.name]?.duration;
+  function setMotionSettings(profile) {
     settings = { ...ACTION, ...profile };
     moves = combatMoves(settings);
-    if (preserveAction) {
-      const newDuration = roll ? settings.rollSeconds : moves[action.name]?.duration;
-      if (oldDuration && newDuration) action.time *= newDuration / oldDuration;
-      if (buffered && !moves[buffered]) buffered = undefined;
-      if (oldDuration && !newDuration) enter('Idle');
-      else syncPose();
-      return;
-    }
     recentRun = recentRoll = 0;
     enter('Idle');
     player.speed = 0;

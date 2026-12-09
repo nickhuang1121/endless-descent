@@ -60,10 +60,5 @@ export function createBladeTrail(scene) {
     positions.needsUpdate = colors.needsUpdate = true;
     geometry.setDrawRange(0, 6 * (count - 1));
   }
-  function clear() {
-    count = 0;
-    wasActive = false;
-    mesh.visible = false;
-  }
-  return { update, clear };
+  return { update };
 }

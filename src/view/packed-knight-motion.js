@@ -1,8 +1,12 @@
 import { AnimationClip, QuaternionKeyframeTrack, VectorKeyframeTrack } from './three.js';
+import { loadCompressedAsset } from './compressed-asset.js?v=native1';
+
+const manifestUrl = new URL('../../assets/play/motion.json?v=native1', import.meta.url);
+let sharedMotion;
 
 // The game buffer uses shared time and pose streams, addressed in 32-bit
 // words. A negative channel pointer references one repeated bind/pose tuple.
-export function createKnightMotion(metadata, buffer, nodes, readBank) {
+export function createKnightMotion(metadata, buffer, readBank) {
   if (metadata.version !== 1) throw new Error('Unsupported knight motion format');
   const records = new Map(metadata.clips.map(record => [record.name, record]));
   const bankFor = new Map();
@@ -15,16 +19,16 @@ export function createKnightMotion(metadata, buffer, nodes, readBank) {
   }
   const loaded = new Map();
   const pending = new Map();
-  const bindings = metadata.channels.map(index => {
-    if (index === -1) return { name: 'Hips.position', width: 3, Track: VectorKeyframeTrack };
-    if (index === -2) return { name: 'V3SupportGrip.position', width: 3, Track: VectorKeyframeTrack };
-    return { name: nodes[index].name + '.quaternion', width: 4, Track: QuaternionKeyframeTrack };
+  const bindings = metadata.channels.map(channel => {
+    if (channel === -1) return { name: 'Hips.position', width: 3, Track: VectorKeyframeTrack };
+    if (channel === -2) return { name: 'V3SupportGrip.position', width: 3, Track: VectorKeyframeTrack };
+    if (typeof channel !== 'string') throw new Error('Invalid V3 rotation target');
+    return { name: channel + '.quaternion', width: 4, Track: QuaternionKeyframeTrack };
   });
 
   function streams(bytes) {
     return { values: new Float32Array(bytes), addresses: new Int32Array(bytes) };
   }
-  const embedded = streams(buffer);
 
   // An interrupted or stale Pages response must never enter the bank cache.
   function validate(bank, data) {
@@ -42,6 +46,8 @@ export function createKnightMotion(metadata, buffer, nodes, readBank) {
     }
     return data;
   }
+
+  const embedded = validate({ uri: metadata.core.uri, clips: metadata.clips }, streams(buffer));
 
   function clip(name) {
     const record = records.get(name);
@@ -93,6 +99,9 @@ export function createKnightMotion(metadata, buffer, nodes, readBank) {
   }
   return {
     clip, loadClip, catalog, clipDurations,
+    restSha256: metadata.restSha256,
+    jointNames: metadata.channels.filter(channel => typeof channel === 'string'),
+    restJoints: metadata.restJoints,
     settings: {
       ...metadata.settings,
       attackSeconds: records.get('Attack').duration,
@@ -103,13 +112,26 @@ export function createKnightMotion(metadata, buffer, nodes, readBank) {
   };
 }
 
-export async function readKnightMotion(parser, modelUrl) {
-  const metadata = parser.json.extras?.knightMotion;
-  if (!metadata) return null;
-  const data = await parser.getDependency('bufferView', metadata.bufferView);
-  return createKnightMotion(metadata, data, parser.json.nodes, async (uri) => {
-    const response = await fetch(new URL(uri, modelUrl));
+async function readMotion() {
+  const response = await fetch(manifestUrl);
+  if (!response.ok) throw new Error(`V3 motion library returned HTTP ${response.status}`);
+  const metadata = await response.json();
+  if (!metadata.restSha256 || !metadata.core?.uri) throw new Error('Incomplete V3 motion manifest');
+  const readBank = async (uri) => {
+    const response = await fetch(new URL(uri, manifestUrl));
     if (!response.ok) throw new Error(`Motion bank ${uri} returned HTTP ${response.status}`);
     return response.arrayBuffer();
+  };
+  return loadCompressedAsset(new URL(metadata.core.uri, manifestUrl),
+    bytes => createKnightMotion(metadata, bytes, readBank));
+}
+
+export function loadV3Motion() {
+  // All characters on the V3 master share these samples and pending downloads.
+  // Each character still creates clips and a mixer on its own rig.
+  sharedMotion ??= readMotion().catch(error => {
+    sharedMotion = undefined;
+    throw error;
   });
+  return sharedMotion;
 }

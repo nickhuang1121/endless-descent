@@ -4,7 +4,7 @@ import * as THREE from '../src/view/three.js';
 import { createMotionController } from '../src/view/character.js';
 import { createBladeTrail } from '../src/view/blade-trail.js';
 
-test('local preview of a gameplay clip never replaces its cached animation or clock', () => {
+test('preview of a gameplay clip never replaces its cached animation or clock', () => {
   const rig = new THREE.Group();
   const clip = (name, distance) => new THREE.AnimationClip(name, 1, [
     new THREE.VectorKeyframeTrack('.position', [0, 1], [0, 0, 0, distance, 0, 0]),

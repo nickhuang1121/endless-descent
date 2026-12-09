@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { motion } from './helpers/knight-motion.mjs';
-import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
+import { loadRig, motion } from './helpers/knight-motion.mjs';
 import { createGame } from '../src/game/game.js';
 import { pathFrame } from '../src/game/path.js';
 import { createPracticeModel } from '../src/game/practice.js';
@@ -11,11 +9,7 @@ import { addPreviewSword } from '../src/view/preview-sword.js';
 import * as THREE from '../src/view/three.js';
 
 test('shipped cuts reach their intended practice pads on the stairs and punish poor jump spacing', async () => {
-  const file = await readFile(new URL('../assets/knight.glb', import.meta.url));
-  const loader = new GLTFLoader().register(() => ({
-    name: 'HeadlessMaterial', loadMaterial: async () => new THREE.MeshBasicMaterial(),
-  }));
-  const { scene: rig } = await loader.parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.length), '');
+  const rig = await loadRig();
   const root = new THREE.Group().add(rig);
   const grip = new THREE.Group();
   grip.name = 'V3SupportGrip';

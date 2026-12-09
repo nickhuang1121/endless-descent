@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Embed retargeted game and board poses into the knight's runtime GLB."""
+"""Embed native V3 gameplay and preview samples in the character GLB."""
 
 import argparse
 import json
@@ -38,7 +38,10 @@ def chunk(kind, data, padding):
 
 
 def binding_ids(names, document):
-    nodes = {node.get("name"): i for i, node in enumerate(document["nodes"])}
+    if len(document.get("skins", [])) != 1 or not document.get("extras", {}).get("v3Master", {}).get("rest"):
+        raise ValueError("Expected one native V3 character skin")
+    joints = document["skins"][0]["joints"]
+    nodes = {document["nodes"][i]["name"]: i for i in joints}
     positions = {"Hips.position": -1, "V3SupportGrip.position": -2}
     result = []
     for name in names:
@@ -49,6 +52,9 @@ def binding_ids(names, document):
             if property_name != "quaternion" or bone not in nodes:
                 raise ValueError(f"Unknown knight binding {name}")
             result.append(nodes[bone])
+    expected = {*joints, *positions.values()}
+    if len(result) != len(expected) or set(result) != expected:
+        raise ValueError("Motion channels must cover all native V3 joints, hips and support grip")
     return result
 
 

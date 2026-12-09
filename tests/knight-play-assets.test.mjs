@@ -1,79 +1,87 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { combatMoves } from '../src/game/combat-moves.js';
-import { readKnightAsset } from './helpers/knight-motion.mjs';
+import { bufferView, metadata, model, playDir, readBank, readKnightAsset } from './helpers/knight-motion.mjs';
 
-const playDir = new URL('../assets/play/', import.meta.url);
+test('V3 model and core gzip deliveries exactly match the raw files', () => {
+  for (const file of ['v3.glb', metadata.core.uri]) {
+    const raw = readFileSync(new URL(file, playDir));
+    const gzip = readFileSync(new URL(file + '.gz', playDir));
+    assert.ok(gunzipSync(gzip).equals(raw), file);
+  }
+  assert.equal(model.extras.knightMotion, undefined, 'motion belongs to the shared library');
+  assert.ok(!model.animations?.length);
+  assert.equal(metadata.restSha256, model.extras.v3Master.rest);
+});
 
-function readBank(uri) {
-  const bytes = readFileSync(new URL(uri, playDir));
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-}
-
-function restSkeleton({ model, bufferView }) {
-  return {
-    nodes: model.nodes.map(({ name, children, rotation, translation, scale, matrix }) =>
-      ({ name, children, rotation, translation, scale, matrix })),
-    skins: model.skins.map(({ inverseBindMatrices, ...skin }) => {
-      const { bufferView: view, ...accessor } = model.accessors[inverseBindMatrices];
-      return { ...skin, accessor, matrices: new Uint8Array(bufferView(view)) };
-    }),
-  };
-}
-
-function bytesOf(values) {
-  return Buffer.from(values.buffer, values.byteOffset, values.byteLength);
-}
-
-for (const [variant, original] of [['legacy', 'knight.glb'], ['v3', 'knight-v3.glb']]) {
-  test(variant + ' playable model preserves the source skeleton, catalog and all motion streams', async () => {
-    const raw = readFileSync(new URL(variant + '.glb', playDir));
-    const gzip = readFileSync(new URL(variant + '.glb.gz', playDir));
-    assert.ok(gunzipSync(gzip).equals(raw), 'compressed and fallback models must match');
-    const source = readKnightAsset(original);
-    const requests = [];
-    const split = readKnightAsset('play/' + variant + '.glb', async uri => {
-      requests.push(uri);
-      return readBank(uri);
-    });
-    assert.deepEqual(restSkeleton(split), restSkeleton(source));
-    assert.deepEqual(split.motion.catalog, source.motion.catalog);
-    assert.deepEqual(split.motion.clipDurations, source.motion.clipDurations);
-    assert.deepEqual(split.motion.settings, source.motion.settings);
-
-    // The animation controller reads gameplay aliases, directional attacks and returns synchronously.
-    const settings = { ...source.motion.settings, clipDurations: source.motion.clipDurations };
-    for (const [name, move] of Object.entries(combatMoves(settings))) {
-      split.motion.clip(move.clip ?? name);
-      if (move.back) split.motion.clip(move.back);
-    }
-    for (const { name } of source.metadata.clips.filter(c => !c.name.includes('/'))) split.motion.clip(name);
-    assert.equal(requests.length, 0);
-
-    for (const { name } of source.metadata.clips) {
-      const expected = source.motion.clip(name);
-      const actual = await split.motion.loadClip(name);
-      assert.equal(actual.name, name);
-      assert.equal(actual.duration, expected.duration, name);
-      assert.equal(actual.tracks.length, expected.tracks.length, name);
-      for (const [i, track] of actual.tracks.entries()) {
-        const before = expected.tracks[i];
-        const label = name + ' ' + before.name;
-        assert.equal(track.name, before.name, label);
-        assert.ok(bytesOf(track.times).equals(bytesOf(before.times)), label + ' key times');
-        assert.ok(bytesOf(track.values).equals(bytesOf(before.values)), label + ' key values');
-      }
-    }
-    assert.ok(split.metadata.banks.length > 0);
-    assert.deepEqual(requests.sort(), split.metadata.banks.map(b => b.uri).sort());
+test('canonical inverse bind matrices are lossless, independent of skin or joint ordering', () => {
+  const hash = createHash('sha256');
+  const skin = model.skins[0];
+  const accessor = model.accessors[skin.inverseBindMatrices];
+  assert.deepEqual([accessor.type, accessor.componentType, accessor.count], ['MAT4', 5126, 65]);
+  const matrices = bufferView(accessor.bufferView);
+  const stride = model.bufferViews[accessor.bufferView].byteStride ?? 64;
+  const records = skin.joints.map((node, i) => {
+    const start = (accessor.byteOffset ?? 0) + i * stride;
+    return [model.nodes[node].name, matrices.subarray(start, start + 64)];
   });
-}
+  records.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  for (const [name, matrix] of records) hash.update(name + '\n').update(matrix);
+  assert.equal(hash.digest('hex'), '6ca5cdde7985a27e8faa3da55c9f7dbdc00e708c13dd3f0cfdf42c5bafcec49e');
+});
+
+test('the shared V3 bank preserves the approved catalog, timings and every original track', async () => {
+  const sourceDir = new URL('../source/', playDir);
+  const source = JSON.parse(readFileSync(new URL('v3-motion.json', sourceDir)));
+  const bank = readFileSync(new URL(source.uri, sourceDir));
+  // The packed source bank is extracted byte-for-byte from the approved V3 game model.
+  assert.equal(createHash('sha256').update(bank).digest('hex'), '83b07dfb3206e3597abafd2958aee707edd72e8ba3bc7a2f744d98ee1113b38b');
+  assert.deepEqual(metadata.channels, source.channels);
+  assert.deepEqual(metadata.settings, source.settings);
+  assert.equal(metadata.restSha256, source.restSha256);
+  assert.deepEqual(metadata.restJoints, source.restJoints);
+  const requests = [];
+  const motion = readKnightAsset(async uri => {
+    requests.push(uri);
+    return readBank(uri);
+  });
+  const settings = { ...motion.settings, clipDurations: motion.clipDurations };
+  for (const [name, move] of Object.entries(combatMoves(settings))) {
+    motion.clip(move.clip ?? name);
+    if (move.back) motion.clip(move.back);
+  }
+  const aliases = ['Idle', 'WalkForward', 'WalkBackward', 'RunForward', 'Guard', 'Attack', 'Combo', 'Finisher', 'RollBackward'];
+  for (const name of aliases) motion.clip(name);
+  assert.equal(requests.length, 0);
+  assert.equal(motion.catalog.length, 471);
+  const sourceNames = source.clips.map(clip => clip.name);
+  assert.deepEqual([...aliases, ...motion.catalog.map(c => c.id)], sourceNames);
+  for (const record of source.clips.filter(c => c.name.includes('/'))) {
+    assert.equal(motion.clipDurations[record.name], record.duration);
+  }
+
+  // Independent digest from the approved V3 game conversion (source GLB SHA-256 1c62be87…).
+  // Covers 480 actions, 32,160 tracks and 12,403 frames. It excludes meshes, packing and offsets.
+  const hash = createHash('sha256');
+  for (const id of [...aliases, ...motion.catalog.map(c => c.id)]) {
+    const clip = await motion.loadClip(id);
+    const times = clip.tracks[0].times;
+    hash.update(JSON.stringify([clip.name, clip.duration, times.length]) + '\n').update(times);
+    for (const track of clip.tracks) {
+      assert.deepEqual(track.times, times, id);
+      hash.update(track.name + '\n').update(track.values);
+    }
+  }
+  assert.equal(hash.digest('hex'), 'dae0853e832e054f1179ba21667768c44879563189ae7f999874b2ce5f775998');
+  assert.deepEqual(requests.sort(), metadata.banks.map(b => b.uri).sort());
+});
 
 test('failed banks can be retried and cancelling one caller preserves a shared download', async () => {
   let read, attempts = 0;
-  const { motion, metadata } = readKnightAsset('play/v3.glb', async uri => {
+  const motion = readKnightAsset(async uri => {
     attempts++;
     assert.equal(uri, bank.uri);
     return read();

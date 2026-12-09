@@ -82,14 +82,8 @@ export function createFootPlacement(rig) {
   let pelvisOffset = 0;
   let weight;
 
-  function reset(clearHistory = false) {
+  function reset() {
     for (const leg of legs) leg.ik.reset();
-    if (clearHistory) {
-      onStairs = false;
-      pelvisOffset = 0;
-      weight = undefined;
-      for (const leg of legs) leg.legOffset = 0;
-    }
   }
 
   function pose(root) {

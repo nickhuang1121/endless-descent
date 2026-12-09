@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { loadRig } from './helpers/knight-motion.mjs';
+import { Matrix4, Vector3 } from '../src/view/three.js';
 import test from 'node:test';
 import { ACTION } from '../src/action-config.js';
 import { MOVEMENT } from '../src/config.js';
@@ -24,33 +25,34 @@ const tap = { ...held, attack: true };
 const roll = { ...held, roll: true };
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} ≠ ${b}`);
 
-test('each knight boot tip is driven by its own toe joint', () => {
-  const file = readFileSync(new URL('../assets/knight.glb', import.meta.url));
-  const jsonEnd = 20 + file.readUInt32LE(12);
-  const gltf = JSON.parse(file.subarray(20, jsonEnd));
-  const mesh = gltf.nodes.find(node => node.name === 'TP_KnightArmor');
-  const { attributes } = gltf.meshes[mesh.mesh].primitives[0];
-  function offsetFor(attribute) {
-    const a = gltf.accessors[attributes[attribute]];
-    const view = gltf.bufferViews[a.bufferView];
-    const base = jsonEnd + 8 + (view.byteOffset ?? 0) + (a.byteOffset ?? 0);
-    const bytes = a.componentType === 5123 ? 2 : 4;
-    const stride = view.byteStride ?? bytes * Number(a.type.at(-1));
-    return (i, k = 0) => base + i * stride + k * bytes;
+test('each low boot tip follows the toe joint on its own side', async () => {
+  const rig = await loadRig();
+  const armor = rig.getObjectByName('TP_KnightArmor');
+  const restToMetres = new Matrix4().fromArray(armor.userData.v3RestToMetres);
+  const point = new Vector3();
+  const left = [], right = [];
+  armor.traverse(part => {
+    if (!part.isSkinnedMesh) return;
+    const { position, skinIndex, skinWeight } = part.geometry.attributes;
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i).applyMatrix4(restToMetres);
+      if (point.y > 0.075) continue;
+      const toe = point.x > 0 ? 'LeftToeBase' : 'RightToeBase';
+      let weight = 0;
+      for (let j = 0; j < skinIndex.itemSize; j++) {
+        if (part.skeleton.bones[skinIndex.getComponent(i, j)].name === toe) {
+          weight += skinWeight.getComponent(i, j);
+        }
+      }
+      (point.x > 0 ? left : right).push({ z: point.z, weight });
+    }
+  });
+  for (const boot of [left, right]) {
+    const furthest = Math.max(...boot.map(vertex => vertex.z));
+    const tip = boot.filter(vertex => vertex.z >= furthest - 0.02);
+    assert.ok(tip.length > 0);
+    assert.ok(tip.every(vertex => vertex.weight > 0.9), 'forward 2 cm of the boot');
   }
-  const position = offsetFor('POSITION'), joint = offsetFor('JOINTS_0'), weight = offsetFor('WEIGHTS_0');
-  const joints = gltf.skins[mesh.skin].joints.map(index => gltf.nodes[index].name);
-  const seen = new Set();
-  for (let i = 0; i < gltf.accessors[attributes.POSITION].count; i++) {
-    // Mesh bind space is in metres, with forward along +Z and left along +X.
-    if (file.readFloatLE(position(i, 1)) > 0.075 || file.readFloatLE(position(i, 2)) < 0.13) continue;
-    const side = file.readFloatLE(position(i)) > 0 ? 'Left' : 'Right';
-    const toe = joints.indexOf(side + 'ToeBase');
-    const weights = [0, 1, 2, 3].filter(k => file.readUInt16LE(joint(i, k)) === toe);
-    assert.ok(weights.some(k => file.readFloatLE(weight(i, k)) > 0.9), side + ' sabaton tip');
-    seen.add(side);
-  }
-  assert.equal(seen.size, 2);
 });
 
 test('a single tap finishes recovery and a second tap branches without resetting the swing', () => {

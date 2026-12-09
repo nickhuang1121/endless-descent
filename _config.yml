@@ -1,0 +1,25 @@
+# GitHub Pages uses Jekyll's entry filter at each directory level.
+# Keep this list aligned with scripts/export-pages.py and the V3 motion manifest.
+theme: null
+exclude:
+  - "*"
+include:
+  - index.html
+  - style.css
+  - src
+  - game
+  - ui
+  - view
+  - vendor
+  - addons
+  - loaders
+  - utils
+  - "*.js"
+  - LICENSE-three.txt
+  - assets
+  - play
+  - motion.json
+  - v3.glb
+  - v3.glb.gz
+  - "v3-*.bin"
+  - "v3-core-*.bin.gz"
