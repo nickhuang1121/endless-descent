@@ -74,7 +74,7 @@ test('a cleared floor stays clear and the next floor restores the fixed roster',
   assert.equal(encounter.state.enemies.filter(enemy => enemy.side !== 0).length, 2);
 });
 
-test('confirmed enemy contacts start the native player reactions and report the attacker once', () => {
+test('an unguarded hit triggers the V3 reaction and an ordinary block preserves the guard pose', () => {
   const encounter = createRemnantEncounter(settings, reactions);
   const [enemy] = encounter.state.enemies;
   const game = createGame();
@@ -95,12 +95,15 @@ test('confirmed enemy contacts start the native player reactions and report the 
   assert.equal(game.action.name, 'Guard');
 
   enemy.hitPlayer = false;
-  assert.equal(encounter.resolveEnemyHit(game.player, game.action, [target], impact), 'GuardHit');
-  assert.equal(game.receiveImpact('GuardHit'), true);
-  assert.equal(game.action.clip, 'RM/Defense_Hit_Bw');
+  const before = { ...game.action };
+  const result = encounter.resolveEnemyHit(game.player, game.action, [target], impact);
+  assert.equal(result, 'Block');
+  assert.equal(game.receiveImpact(result), false);
+  assert.deepEqual(game.action, before);
   assert.equal(encounter.state.playerHp, 5);
   assert.deepEqual(struckBy, [0, 0]);
-  game.update({ guard: true }, settings.clipDurations['RM/Defense_Hit_Bw']);
+  game.update({ guard: true }, 1 / 60);
   assert.equal(game.action.name, 'Guard');
-  assert.equal(game.action.time, settings.guardLoopStart);
+  assert.equal(game.action.serial, before.serial);
+  assert.ok(game.action.time > before.time);
 });

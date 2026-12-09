@@ -1,9 +1,8 @@
 import * as THREE from './three.js';
 import { GLTFLoader } from '../../vendor/addons/loaders/GLTFLoader.js';
-import { PLAYER_REACTIONS } from '../game/combat-moves.js?v=reactions1';
 import { createHitStop } from './hit-stop.js?v=hitstop2';
 import { pathFrame } from '../game/path.js';
-import { REMNANT_REACTIONS, remnantFrame } from '../game/remnant-encounter.js?v=reactions1';
+import { REMNANT_REACTIONS, remnantFrame } from '../game/remnant-encounter.js?v=steadyguard1';
 import { loadV3Motion } from './packed-knight-motion.js?v=native1';
 import { loadCompressedAsset } from './compressed-asset.js?v=native1';
 import { assertV3Skeleton } from './character.js?v=hitstop2';
@@ -33,11 +32,9 @@ export async function loadRemnant(scene) {
     loadV3Motion(),
   ]);
   assertV3Skeleton(template, parser.json.extras?.v3Master?.rest, bundle);
-  // Prime the shared motion cache for the player's defense reaction as well.
   const [hit, death] = await Promise.all([
     bundle.loadClip(REMNANT_REACTIONS.Hit),
     bundle.loadClip(REMNANT_REACTIONS.Death),
-    bundle.loadClip(PLAYER_REACTIONS.GuardHit),
   ]);
   const clips = { WalkForward: bundle.clip('WalkForward'), Attack: bundle.clip('Attack'), Hit: hit, Death: death };
   const light = new THREE.HemisphereLight(0xffdfb6, 0x555d70, 0.85);

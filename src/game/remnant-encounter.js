@@ -176,8 +176,8 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
         enemy.hitPlayer = true;
         onImpact?.(index);
         const blocked = action.name === 'Parry' && action.time >= 0.035 && action.time <= 0.24;
-        if (blocked || action.name === 'Guard' || action.name === 'GuardHit') {
-          outcome = blocked ? 'Parry' : 'GuardHit';
+        if (blocked || action.name === 'Guard') {
+          outcome = blocked ? 'Parry' : 'Block';
           describe(blocked ? '架開骷髏的來擊' : '擋下骷髏的來擊');
         } else {
           outcome = 'Hit';

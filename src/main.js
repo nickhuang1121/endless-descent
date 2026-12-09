@@ -1,6 +1,6 @@
 import * as THREE from './view/three.js';
-import { createRemnantEncounter } from './game/remnant-encounter.js?v=reactions1';
-import { loadRemnant } from './view/remnant.js?v=reactions1';
+import { createRemnantEncounter } from './game/remnant-encounter.js?v=steadyguard1';
+import { loadRemnant } from './view/remnant.js?v=steadyguard1';
 import { DUNGEON, MAX_FRAME_SECONDS } from './config.js';
 import { createGame } from './game/game.js?v=reactions1';
 import { PATH } from './game/path.js';
@@ -125,7 +125,9 @@ export async function start() {
           });
           if (reaction) {
             strikeSound.play();
-            if (game.receiveImpact(reaction)) character.update(player, game.action, step, cameraRig);
+            if (reaction !== 'Block' && game.receiveImpact(reaction)) {
+              character.update(player, game.action, step, cameraRig);
+            }
           }
         }
       }

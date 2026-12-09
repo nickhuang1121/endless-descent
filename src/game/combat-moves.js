@@ -12,6 +12,7 @@ export function combatMoves(settings) {
       duration: duration - (options.offset ?? 0) + (clips[options.back] ?? 0) };
   }
   add('Hit', '受擊', PLAYER_REACTIONS.Hit);
+  // Reserved for unblockable attacks. An ordinary block holds the guard pose.
   add('GuardHit', '防禦受擊', PLAYER_REACTIONS.GuardHit);
   moves.Attack = { label: '直落斬', duration: settings.attackSeconds, active: [0.29, 0.44],
     join: settings.comboJoinSeconds, next: 'Combo', number: 2 };
