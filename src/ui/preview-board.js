@@ -9,10 +9,12 @@ export function createPreviewBoard({
   let ready = false;
   let previous;
 
+  const percent = (value) => `${Math.round(value * 100)}%`;
   const updateLength = () => {
     const centimeters = blade.valueAsNumber;
     character.setBladeLength(centimeters);
-    bladeValue.value = `${centimeters} cm`;
+    const profile = character.swordHandling;
+    bladeValue.value = `${centimeters} cm · 範圍 ${percent(profile.scale)} · 重量 ${percent(profile.weight)} · 攻速 ${percent(profile.attackRate)} · 跑速 ${percent(profile.moveRate)}`;
   };
   try {
     const saved = localStorage.getItem(LENGTH_KEY);

@@ -67,7 +67,7 @@ export const MINIMAP = {
 };
 
 export const INPUT = {
-  holdMs: 300,
+  holdMs: 180, // a stationary press guards; releasing before this is still an attack
   tapSlopPx: 12,
   dragPx: 16,
   fullDragPx: 68,

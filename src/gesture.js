@@ -1,4 +1,4 @@
-import { INPUT } from './config.js?v=combat';
+import { INPUT } from './config.js?v=bone1';
 
 // All distances are CSS pixels. A contact commits to at most one action.
 export function createGesture() {

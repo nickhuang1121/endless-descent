@@ -1,5 +1,11 @@
 import * as THREE from './three.js';
 
+const steel = new THREE.MeshStandardMaterial({ color: 0xd1c7b8, metalness: 0.35, roughness: 0.32 });
+const grip = new THREE.MeshStandardMaterial({ color: 0x36281d, roughness: 0.8 });
+const guardMaterial = new THREE.MeshStandardMaterial({ color: 0x97704b, metalness: 0.45, roughness: 0.45 });
+const box = new THREE.BoxGeometry(1, 1, 1);
+const cone = new THREE.ConeGeometry(0.5, 1, 4);
+
 export function addPreviewSword(hand) {
   // Sword socket measured in the V3 master RightHand frame.
   // The original sword points down mesh -Z, with the crossguard along mesh Y.
@@ -17,12 +23,6 @@ export function addPreviewSword(hand) {
   shape.updateMatrix();
   hand.add(shape);
 
-  const steel = new THREE.MeshStandardMaterial({ color: 0xd1c7b8, metalness: 0.35, roughness: 0.32 });
-  const grip = new THREE.MeshStandardMaterial({ color: 0x36281d, roughness: 0.8 });
-  const guard = new THREE.MeshStandardMaterial({ color: 0x97704b, metalness: 0.45, roughness: 0.45 });
-  const box = new THREE.BoxGeometry(1, 1, 1);
-  const cone = new THREE.ConeGeometry(0.5, 1, 4);
-
   function piece(name, geometry, material, width, length, depth, center) {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
@@ -36,8 +36,8 @@ export function addPreviewSword(hand) {
   // Measured along the demo mesh from the right palm: guard +10.8 cm,
   // end of the pommel -25.6 cm, leaving room for the support hand.
   piece('PreviewGrip', box, grip, 0.043, 0.306, 0.038, -0.059);
-  piece('PreviewGuard', box, guard, 0.26, 0.028, 0.047, guardHeight);
-  piece('PreviewPommel', box, guard, 0.057, 0.044, 0.049, -0.234);
+  piece('PreviewGuard', box, guardMaterial, 0.26, 0.028, 0.047, guardHeight);
+  piece('PreviewPommel', box, guardMaterial, 0.057, 0.044, 0.049, -0.234);
   const bladeRoot = 0.122;
   const tipLength = 0.07;
   const blade = piece('PreviewBlade', box, steel, 0.052, 1, 0.012, 0);

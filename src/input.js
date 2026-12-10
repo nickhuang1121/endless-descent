@@ -1,5 +1,5 @@
 import { INPUT } from './config.js?v=combat';
-import { createGesture } from './gesture.js?v=combat';
+import { createGesture } from './gesture.js?v=bone1';
 
 const FORWARD = new Set(['KeyW', 'ArrowUp']);
 const BACK = new Set(['KeyS', 'ArrowDown']);

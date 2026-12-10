@@ -1,19 +1,19 @@
 import * as THREE from './view/three.js';
-import { createRemnantEncounter } from './game/remnant-encounter.js?v=steadyguard1';
-import { loadRemnant } from './view/remnant.js?v=steadyguard1';
+import { createRemnantEncounter } from './game/remnant-encounter.js?v=bone1';
+import { loadRemnant } from './view/remnant.js?v=bone1';
 import { DUNGEON, MAX_FRAME_SECONDS } from './config.js';
-import { createGame } from './game/game.js?v=reactions1';
+import { createGame } from './game/game.js?v=bone1';
 import { PATH } from './game/path.js';
-import { createInput } from './input.js?v=combat1';
+import { createInput } from './input.js?v=bone1';
 import { createHud } from './ui/hud.js?v=play1';
 import { createMinimap } from './ui/minimap.js';
-import { createPreviewBoard } from './ui/preview-board.js?v=native1';
+import { createPreviewBoard } from './ui/preview-board.js?v=bone1';
 import { createCameraRig } from './view/camera.js?v=sword-v3';
-import { loadCharacter } from './view/character.js?v=hitstop2';
+import { loadCharacter } from './view/character.js?v=bone1';
 import { createPractice } from './view/practice.js?v=native1';
 import { createImpactSound } from './view/impact-sound.js';
 import { createCombatHud } from './ui/combat-hud.js';
-import { createWorldView } from './view/world.js?v=aniso1';
+import { createWorldView } from './view/world.js?v=bone1';
 
 const $ = (id) => document.getElementById(id);
 
@@ -68,6 +68,8 @@ export async function start() {
   game.setMotionSettings(character.settings);
   let encounter, remnant;
   const enemyReadout = $('enemy-readout');
+  const enemyDebug = $('enemy-debug');
+  let fps = 60;
   const playerBlade = [new THREE.Vector3(), new THREE.Vector3()];
   loadRemnant(view.scene).then(enemy => {
     remnant = enemy;
@@ -89,13 +91,16 @@ export async function start() {
   const drawMinimap = createMinimap($('minimap'));
   view.start((elapsed) => {
     const dt = Math.min(elapsed, MAX_FRAME_SECONDS);
+    fps += (1 / Math.max(dt, 1 / 240) - fps) * 0.08;
+    if (character) game.setSwordHandling(character.swordHandling);
     const command = input.read();
     const preview = previewBoard.sample(dt);
     hud.update(player.floor, (preview || practice.enabled || encounter?.state.engaged || command.axis || command.guard ||
       command.attack || command.roll || command.technique) ? 1 : 0);
 
     // Sweep fast blades between rendered frames on the normal gameplay clock.
-    const steps = (practice.enabled || encounter?.state.engaged) && !preview ? Math.max(1, Math.ceil(dt * 60)) : 1;
+    const swinging = game.action.active || game.striking(character.swingDelay);
+    const steps = (practice.enabled || encounter?.state.engaged || swinging) && !preview ? Math.max(1, Math.ceil(dt * 60)) : 1;
     let practiceState;
     for (let i = 0; i < steps; i++) {
       const step = dt / steps;
@@ -113,9 +118,10 @@ export async function start() {
       character.update(player, preview ?? game.action, step, cameraRig, Boolean(preview));
       if (encounter) {
         if (!preview) {
-          const blade = game.action.active && character.sampleBlade(...playerBlade) ? playerBlade : null;
-          if (encounter.resolvePlayerHit(player, game.action, blade) && character.impact(game.action.serial)) {
+          const blade = game.striking(character.swingDelay) && character.sampleBlade(...playerBlade) ? playerBlade : null;
+          if (encounter.resolvePlayerHit(player, game.action, blade)) {
             strikeSound.play();
+            character.impact(game.action.serial);
           }
         }
         const enemyBlades = remnant.update(encounter.state, player, step, Boolean(preview));
@@ -132,7 +138,7 @@ export async function start() {
         }
       }
       practiceState = practice.update(player, game.action, step, {
-        active: game.action.active,
+        active: game.striking(character.swingDelay),
         parry: game.action.name === 'Parry' && game.action.time >= 0.035 && game.action.time <= 0.24,
         paused: Boolean(preview),
       });
@@ -150,6 +156,12 @@ export async function start() {
       const message = `殘甲骷髏剩 ${alive}/${enemy.enemies.length} · 騎士 ${enemy.playerHp}/${enemy.maxPlayerHp}` +
         health + (enemy.status ? ' · ' + enemy.status : '');
       if (enemyReadout.textContent !== message) enemyReadout.textContent = message;
+    }
+    enemyDebug.hidden = Boolean(preview || !encounter);
+    if (!enemyDebug.hidden) {
+      const presence = enemy.presence;
+      const line = `敵人 ${presence.total} · 渲染 ${remnant?.rendered ?? 0} · 活躍 ${presence.active} · 休眠 ${presence.sleeping} · ${Math.round(fps)} FPS`;
+      if (enemyDebug.textContent !== line) enemyDebug.textContent = line;
     }
     drawMinimap(player.u);
     view.render(dt);

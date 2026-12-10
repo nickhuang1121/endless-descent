@@ -7,6 +7,19 @@ const begin = (g) => g.begin(1, 100, 100, 0);
 const move = (g, dy, t) => g.move(1, 100, 100 + dy, t);
 const end = (g, dy, t) => g.end(1, 100, 100 + dy, t);
 
+test('a release before the guard hold still attacks, and the hold itself is shorter than a slow press', () => {
+  const early = createGesture();
+  begin(early);
+  assert.equal(early.read(179).guard, false);
+  end(early, 0, 179);
+  assert.deepEqual(early.read(179), { ...idle, attack: true });
+  const held = createGesture();
+  begin(held);
+  assert.equal(held.read(180).guard, true);
+  end(held, 0, 260);
+  assert.deepEqual(held.read(260), idle);
+});
+
 test('tap emits once on release, and a stationary long hold guards until released', () => {
   const g = createGesture();
   begin(g);
@@ -91,8 +104,8 @@ test('one forward drag can walk, run past 60 percent, and return to walking', ()
     [0.3, 0.5, 0], [0.6, 1, 0], [0.601, 1, 0.0025],
     [0.8, 1, 0.5], [1.1, 1, 1], [0.6, 1, 0], [0.3, 0.5, 0], [-0.5, -0.5, 0],
   ]) {
-    g.move(1, 0, 400 - 68 * travel, 200);
-    const cmd = g.read(200);
+    g.move(1, 0, 400 - 68 * travel, 120);
+    const cmd = g.read(120);
     assert.ok(Math.abs(cmd.axis - walk) < 1e-8);
     assert.ok(Math.abs(cmd.runAmount - run) < 1e-8);
     if (run === 0) assert.equal(cmd.runAmount, 0);

@@ -1,7 +1,7 @@
 import { ACTION } from '../action-config.js?v=v3-walk';
 import { MOVEMENT, PROGRESSION } from '../config.js';
 import { advanceFloor } from './floor.js';
-import { movePlayer } from './movement.js?v=v3-run';
+import { movePlayer } from './movement.js?v=bone1';
 import { rollProgress } from './roll.js?v=v3-library';
 import { combatMoves, travelAt } from './combat-moves.js?v=reactions1';
 
@@ -13,6 +13,7 @@ export function createGame() {
   let buffered;
   let recentRun = 0;
   let recentRoll = 0;
+  let handling = { attackRate: 1, moveRate: 1 };
 
   function enter(name, startTime = 0) {
     action.name = name;
@@ -89,6 +90,7 @@ export function createGame() {
     const move = moves?.[action.name];
     const roll = action.name === 'RollBackward';
     if (!move && !roll) return dt;
+    const rate = move?.active ? handling.attackRate : 1;
     player.speed = 0;
     const duration = roll ? settings.rollSeconds : move.duration;
     const leftToRight = action.name === 'LeftCut' && buffered === 'RightCut' && moves.RightCrossCut;
@@ -97,8 +99,8 @@ export function createGame() {
     // pose has passed, let the sword come around before blending into Attack5.
     const join = leftToRight && !followWithReturn ? move.join + 9 / 30 : move?.join;
     const until = buffered && !roll ? Math.max(action.time, join) : duration;
-    const end = Math.min(action.time + dt, until);
-    const used = end - action.time;
+    const end = Math.min(action.time + dt * rate, until);
+    const used = (end - action.time) / rate;
     if (roll) {
       const position = t => rollProgress(t, settings.rollCurve, duration);
       player.u = Math.max(MOVEMENT.min, player.u - settings.rollDistance * (position(end) - position(action.time)));
@@ -143,7 +145,7 @@ export function createGame() {
       if (action.name !== 'Guard') enter('Guard');
       player.speed = 0;
     } else {
-      movePlayer(player, axis, remaining, run);
+      movePlayer(player, axis, remaining, run, handling.moveRate);
       if (player.u > limit) {
         player.u = limit;
         player.speed = Math.min(0, player.speed);
@@ -188,8 +190,16 @@ export function createGame() {
         move.next ? Math.min(move.duration, move.join + settings.comboGraceSeconds) : undefined, cue };
   }
 
+  function striking(lag = 0) {
+    const move = moves?.[action.name];
+    if (!move?.active) return false;
+    const time = action.time - lag;
+    return time >= move.active[0] && time <= move.active[1];
+  }
+
   return {
-    player, action, update, setMotionSettings, combatStatus,
+    player, action, update, setMotionSettings, combatStatus, striking,
+    setSwordHandling(next) { handling = next; },
     receiveImpact(outcome) {
       if (outcome === 'Parry') {
         if (action.name !== 'Parry' || !moves?.Deflect) return false;

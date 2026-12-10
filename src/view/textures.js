@@ -145,6 +145,50 @@ function stoneBlocks(N, anisotropy, o) {
   return makeTextures(N, height, color, o.bump, anisotropy);
 }
 
+/** One shared 512 albedo. Cracks, soot and cavity shading are baked into the color. */
+export function createWornBoneMap() {
+  const N = 512;
+  const fbm = makeFbm(19);
+  const color = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) {
+    const v = y / N;
+    for (let x = 0; x < N; x++) {
+      const u = x / N;
+      const porous = fbm(u, v, 5, 4);
+      const grain = fbm(u, v, 16, 3);
+      const stain = fbm(u + 9.2, v + 3.4, 3, 4);
+      const ridge = fbm(u, v, 8, 2);
+      const crack = smooth(0.58, 0.64, ridge) * (1 - smooth(0.72, 0.78, ridge));
+      const ao = 0.62 + 0.38 * fbm(u + 2.7, v + 1.3, 2, 3);
+      const yellow = 0.55 + 0.45 * porous;
+      let r = 0.34 + 0.16 * yellow;
+      let g = 0.26 + 0.11 * yellow;
+      let b = 0.14 + 0.06 * yellow;
+      const mud = smooth(0.42, 0.78, stain);
+      r = r * (1 - 0.55 * mud) + 0.09 * mud;
+      g = g * (1 - 0.42 * mud) + 0.07 * mud;
+      b = b * (1 - 0.5 * mud) + 0.04 * mud;
+      const soot = smooth(0.62, 0.9, fbm(u + 4.1, v, 6, 3));
+      const crackDark = 1 - 0.78 * crack;
+      const speck = (0.92 + 0.08 * grain) * ao * (1 - 0.5 * soot);
+      const i = (y * N + x) * 4;
+      color[i] = Math.min(255, Math.max(0, r * crackDark * speck * 255));
+      color[i + 1] = Math.min(255, Math.max(0, g * crackDark * speck * (1 - 0.04 * soot) * 255));
+      color[i + 2] = Math.min(255, Math.max(0, b * (1 - 0.7 * crack) * speck * 255));
+      color[i + 3] = 255;
+    }
+  }
+  const map = new THREE.DataTexture(color, N, N, THREE.RGBAFormat);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = 2;
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.needsUpdate = true;
+  return map;
+}
+
 export function createStoneTextures(requestedSize) {
   const size = Math.min(requestedSize, 1024);
   const aniso = 1;

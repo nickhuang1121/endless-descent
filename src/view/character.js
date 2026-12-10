@@ -4,7 +4,8 @@ import { CHARACTER } from '../config.js';
 import { pathFrame } from '../game/path.js';
 import { loadV3Motion } from './packed-knight-motion.js?v=native1';
 import { loadCompressedAsset } from './compressed-asset.js?v=native1';
-import { addPreviewSword } from './preview-sword.js?v=native1';
+import { swordHandling } from '../game/sword-handling.js?v=bone1';
+import { addPreviewSword } from './preview-sword.js?v=bone1';
 import { createSupportHand } from './support-hand.js?v=v3-legs';
 import { createFootPlacement } from './stair-feet.js?v=native1';
 import { createHitStop } from './hit-stop.js?v=hitstop2';
@@ -38,6 +39,8 @@ export function createMotionController(rig, clips, settings, bundle) {
   let wasPreview = false;
   let elapsed = 0;
   let libraryClip;
+  let timedSerial;
+  let previousTime = 0;
   function setLibraryClip(clip) {
     if (libraryClip) {
       mixer.uncacheClip(libraryClip);
@@ -53,7 +56,13 @@ export function createMotionController(rig, clips, settings, bundle) {
     const track = tracks.get(name) ?? addTrack(bundle.clip(name));
     if (preview) hitStop.clear();
     const clock = state.clipTime ?? state.time;
-    const animationDt = preview ? dt : hitStop.advance(state.serial, dt);
+    // Hit stop's delay is subtracted from the attack clock. Feed it that clock's
+    // step so a slower or faster sword still freezes on the contact pose.
+    const continued = state.serial === timedSerial && state.time >= previousTime;
+    const clockStep = continued ? state.time - previousTime : dt;
+    timedSerial = state.serial;
+    previousTime = state.time;
+    const animationDt = preview ? dt : hitStop.advance(state.serial, clockStep);
     const time = Math.max(0, clock - hitStop.delay);
     if (name !== currentName || clock < track.previousTime || preview !== wasPreview) {
       // Capture the actual weights so a quick second transition does not pop.
@@ -106,6 +115,7 @@ export function createMotionController(rig, clips, settings, bundle) {
   return {
     update,
     impact: hitStop.impact,
+    get swingDelay() { return hitStop.delay; },
     setLibraryClip,
     duration: (name) => libraryClip?.name === name ? libraryClip.duration : tracks.get(name).action.getClip().duration,
     dispose() {
@@ -167,7 +177,12 @@ export async function loadCharacter(scene, onProgress, skin = defaultSkin) {
     // frustum culling to a bounding sphere measured in a different pose.
     part.frustumCulled = false;
   });
-  const { setBladeLength, supportTarget, sampleBlade } = addPreviewSword(rig.getObjectByName('RightHand'));
+  const { setBladeLength: setMeshLength, supportTarget, sampleBlade } = addPreviewSword(rig.getObjectByName('RightHand'));
+  let handling = swordHandling(105);
+  function setBladeLength(cm) {
+    setMeshLength(cm);
+    handling = swordHandling(cm);
+  }
   const support = createSupportHand(rig);
   const feet = createFootPlacement(rig);
   const contact = new THREE.Object3D();
@@ -187,6 +202,8 @@ export async function loadCharacter(scene, onProgress, skin = defaultSkin) {
     object,
     settings,
     impact: motion.impact,
+    get swingDelay() { return motion.swingDelay; },
+    get swordHandling() { return handling; },
     setBladeLength,
     sampleBlade(base, tip) {
       sampleBlade(base, tip);

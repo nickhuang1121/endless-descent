@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createGame } from '../src/game/game.js';
+import { swordHandling } from '../src/game/sword-handling.js';
 import { PATH } from '../src/game/path.js';
 import { motion } from './helpers/knight-motion.mjs';
 
@@ -12,6 +13,44 @@ function setup() {
   game.setMotionSettings({ ...motion.settings, clipDurations: motion.clipDurations });
   return game;
 }
+
+test('hit-stop lag keeps the visible swing inside the hit window', () => {
+  const g = setup();
+  g.update({ technique: 'left' }, 0.45);
+  assert.equal(g.action.name, 'LeftCut');
+  assert.equal(g.striking(0), true);
+  g.update(neutral, 0.12);
+  near(g.action.time, 0.57);
+  assert.equal(g.striking(0), false);
+  assert.equal(g.striking(0.08), true);
+});
+
+test('sword length slows a heavier blade and speeds a lighter one', () => {
+  const heavy = swordHandling(150);
+  const light = swordHandling(60);
+  const base = swordHandling(105);
+  assert.equal(base.weight, 1);
+  assert.equal(base.attackRate, 1);
+  assert.equal(base.moveRate, 1);
+  assert.ok(heavy.weight > 1 && heavy.attackRate < 1 && heavy.moveRate < 1 && heavy.scale > 1);
+  assert.ok(light.weight < 1 && light.attackRate > 1 && light.moveRate > 1 && light.scale < 1);
+  const slow = setup();
+  const fast = setup();
+  slow.setSwordHandling(heavy);
+  fast.setSwordHandling(light);
+  slow.update({ technique: 'left' }, 0.2);
+  fast.update({ technique: 'left' }, 0.2);
+  assert.ok(fast.action.time > slow.action.time);
+  const weighed = setup();
+  const nimble = setup();
+  weighed.setSwordHandling(heavy);
+  nimble.setSwordHandling(light);
+  for (let i = 0; i < 40; i++) {
+    weighed.update({ axis: 1, runAmount: 1 }, 1 / 60);
+    nimble.update({ axis: 1, runAmount: 1 }, 1 / 60);
+  }
+  assert.ok(nimble.player.speed > weighed.player.speed);
+});
 
 test('side cuts play the native connecting poses, branch once, and time out into their back clips', () => {
   for (const [side, first, second, family] of [

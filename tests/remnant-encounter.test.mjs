@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createGame } from '../src/game/game.js';
-import { createRemnantEncounter, REMNANT_REACTIONS, remnantFrame } from '../src/game/remnant-encounter.js';
+import { createRemnantEncounter, REMNANT_REACTIONS, remnantFrame, remnantRoster } from '../src/game/remnant-encounter.js';
 import { pathFrame } from '../src/game/path.js';
 import { motion } from './helpers/knight-motion.mjs';
 
@@ -70,8 +70,81 @@ test('a cleared floor stays clear and the next floor restores the fixed roster',
   player.u = 6;
   encounter.advance(player, 1 / 60);
   assert.equal(encounter.state.floor, 2);
-  assert.equal(encounter.state.enemies.filter(enemy => enemy.hp > 0).length, 4);
-  assert.equal(encounter.state.enemies.filter(enemy => enemy.side !== 0).length, 2);
+  assert.equal(encounter.state.enemies.filter(enemy => enemy.hp > 0).length, remnantRoster);
+  assert.ok(encounter.state.enemies.filter(enemy => enemy.side !== 0).length >= 2);
+});
+
+test('one swing records each enemy separately and a longer blade reaches farther', () => {
+  const encounter = createRemnantEncounter(settings, reactions);
+  const [, left, right] = encounter.state.enemies;
+  const player = { u: left.u - 0.4, floor: 1 };
+  encounter.advance(player, 1 / 60);
+  const swing = { serial: 7 };
+  assert.equal(encounter.resolvePlayerHit(player, swing, bladeAt(remnantFrame(left, {}))), true);
+  assert.equal(left.hp, 2);
+  assert.equal(right.hp, 3);
+  assert.equal(encounter.resolvePlayerHit(player, swing, bladeAt(remnantFrame(right, {}))), true);
+  assert.equal(right.hp, 2);
+  assert.equal(encounter.resolvePlayerHit(player, swing, bladeAt(remnantFrame(right, {}))), false);
+
+  const far = encounter.state.enemies[0];
+  const approach = { u: far.u - 1.2, floor: 1 };
+  encounter.advance(approach, 1 / 60);
+  const frame = remnantFrame(far, {});
+  const y = frame.y + 1.2;
+  const miss = [{ x: frame.x, y, z: frame.z + 1.6 }, { x: frame.x, y, z: frame.z + 2.2 }];
+  const reach = [{ x: frame.x, y, z: frame.z + 1.6 }, { x: frame.x, y, z: frame.z - 0.2 }];
+  assert.equal(encounter.resolvePlayerHit(approach, { serial: 8 }, miss), false);
+  assert.equal(encounter.resolvePlayerHit(approach, { serial: 9 }, reach), true);
+});
+
+test('distant remnants keep their health and skip the nearby combat cost', () => {
+  const encounter = createRemnantEncounter(settings, reactions);
+  const player = { u: 18, floor: 1 };
+  const far = encounter.state.enemies[encounter.state.enemies.length - 1];
+  const parked = far.u;
+  encounter.advance(player, 1 / 60);
+  assert.equal(far.awake, false);
+  assert.ok(encounter.state.presence.active > 0);
+  assert.ok(encounter.state.presence.active < remnantRoster);
+  for (let i = 0; i < 90; i++) encounter.advance(player, 1 / 60);
+  assert.equal(far.u, parked);
+  assert.equal(far.hp, 3);
+  assert.equal(far.awake, false);
+  player.u = parked - 2;
+  encounter.advance(player, 1 / 60);
+  assert.equal(far.awake, true);
+  assert.equal(far.hp, 3);
+
+  const stations = {};
+  for (const u of [18, 100, 180, 250, 330]) {
+    player.u = u;
+    encounter.advance(player, 1 / 60);
+    stations[u] = encounter.state.presence.active;
+    assert.ok(stations[u] < remnantRoster);
+  }
+  const elapsed = (run) => {
+    const start = process.hrtime.bigint();
+    run();
+    return Number(process.hrtime.bigint() - start) / 1e6;
+  };
+  const quiet = createRemnantEncounter(settings, reactions);
+  const walker = { u: 18, floor: 1 };
+  quiet.advance(walker, 1 / 60);
+  const culledActive = quiet.state.presence.active;
+  const culledMs = elapsed(() => {
+    for (let i = 0; i < 400; i++) quiet.advance(walker, 1 / 60);
+  });
+  const crowd = createRemnantEncounter(settings, reactions);
+  for (const enemy of crowd.state.enemies) enemy.u = walker.u + 3;
+  crowd.advance(walker, 1 / 60);
+  const crowded = crowd.state.presence.active;
+  const awakeMs = elapsed(() => {
+    for (let i = 0; i < 400; i++) crowd.advance(walker, 1 / 60);
+  });
+  console.log(JSON.stringify({ roster: remnantRoster, stations, culledActive, culledMs: +culledMs.toFixed(2), crowded, awakeMs: +awakeMs.toFixed(2) }));
+  assert.equal(crowded, remnantRoster);
+  assert.ok(culledActive <= 8);
 });
 
 test('an unguarded hit triggers the V3 reaction and an ordinary block preserves the guard pose', () => {
@@ -84,6 +157,7 @@ test('an unguarded hit triggers the V3 reaction and an ordinary block preserves 
   const struckBy = [];
   const impact = index => struckBy.push(index);
 
+  enemy.awake = true;
   enemy.active = true;
   assert.equal(encounter.resolveEnemyHit(game.player, game.action, [target], impact), 'Hit');
   assert.equal(encounter.resolveEnemyHit(game.player, game.action, [target], impact), undefined);

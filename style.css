@@ -196,8 +196,21 @@ html, body {
 #preview-search { margin-bottom: 9px; }
 #preview-library-status { margin: 5px 0 0; color: #ffc98a; font-size: 12px; }
 .preview-length { display: flex; justify-content: space-between; gap: 6px; margin-top: 12px; }
-#preview-blade-value { color: #ffc98a; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#preview-blade-value { color: #ffc98a; font-variant-numeric: tabular-nums; text-align: right; }
 #preview-blade { width: 100%; height: 32px; margin: 2px 0 0; accent-color: #dba065; }
+
+#enemy-debug {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(12, 8, 5, 0.72);
+  color: #e7d3b4;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #000;
+}
 
 #enemy-readout {
   position: absolute;

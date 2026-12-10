@@ -2,12 +2,43 @@ import { DUNGEON, MOVEMENT } from '../config.js';
 import { combatMoves } from './combat-moves.js?v=reactions1';
 import { pathFrame } from './path.js';
 
+// The floor corridor runs to about 354, then the exit stair begins.
+// Solos keep a gap; the clusters are there so one horizontal cut can meet several bodies.
 const placements = [
-  { u: 17, side: 0 },
-  { u: 33, side: -0.49 },
-  { u: 33.5, side: 0.49, delay: 0.55 },
-  { u: 49, side: 0 },
+  { u: 18, side: 0 },
+  { u: 34.2, side: -0.55 },
+  { u: 34.9, side: 0.55, delay: 0.55 },
+  { u: 52, side: 0 },
+  { u: 86, side: -0.4 },
+  { u: 104, side: 0.45 },
+  { u: 124, side: -0.6 },
+  { u: 124.7, side: 0 },
+  { u: 125.4, side: 0.6, delay: 0.4 },
+  { u: 146, side: 0 },
+  { u: 186, side: 0.35 },
+  { u: 198, side: -0.35 },
+  { u: 228, side: 0 },
+  { u: 246, side: -0.5 },
+  { u: 246.7, side: 0.5, delay: 0.35 },
+  { u: 272, side: 0 },
+  { u: 290, side: 0.4 },
+  { u: 314, side: -0.58 },
+  { u: 314.8, side: 0.58, delay: 0.45 },
+  { u: 332, side: 0 },
+  { u: 346, side: -0.3 },
 ];
+export const remnantRoster = placements.length;
+
+// Path distance wakes the route ahead. World distance wakes the other branch of the
+// crossing, where two different `u` values share one hallway. The sleep distances
+// are wider so a skeleton on the boundary does not flicker.
+export const REMNANT_ACTIVATION = {
+  wakeAlong: 42,
+  sleepAlong: 56,
+  wakeWorld: 22,
+  sleepWorld: 30,
+};
+
 export const REMNANT_REACTIONS = { Hit: 'RM/Hit_Bw', Death: 'RM/Death_Bw' };
 const arenaStart = DUNGEON.STAIR_RUN + 0.8;
 const bodyGap = 0.78;
@@ -52,46 +83,82 @@ export function remnantFrame(enemy, out) {
 export function createRemnantEncounter(settings, reactionDurations, initialFloor = 1) {
   const move = combatMoves(settings).Attack;
   const resetEnemy = (enemy, { u, side, delay = 0 }) => Object.assign(enemy, {
-    u, side, hp: health, action: 'WalkForward', time: 0, active: false,
+    u, side, hp: health, action: 'WalkForward', time: 0, active: false, awake: false,
     engaged: false, cooldown: delay, readyAfter: delay, lastBlade: undefined,
-    hitPlayer: false, receivedSwing: undefined, swing: (enemy.swing ?? -1) + 1,
+    hitPlayer: false, swing: (enemy.swing ?? -1) + 1,
   });
-  const state = { floor: initialFloor, enemies: placements.map(p => resetEnemy({}, p)),
-    playerHp: playerHealth, maxPlayerHp: playerHealth, engaged: false, status: '' };
-  const enemyFrame = {}, playerFrame = {};
-  let lastPlayer, previousSerial, respawn = 0, statusTime = 0;
+  const state = {
+    floor: initialFloor, enemies: placements.map(p => resetEnemy({}, p)),
+    playerHp: playerHealth, maxPlayerHp: playerHealth, engaged: false, status: '',
+    presence: { total: placements.length, active: 0, sleeping: placements.length },
+  };
+  const enemyFrame = {}, playerFrame = {}, awakePlayer = {};
+  let lastPlayer, strikeSerial, respawn = 0, statusTime = 0;
+  const struck = new Set();
   const describe = text => { state.status = text; statusTime = 2; };
 
   function reset(floor) {
     Object.assign(state, { floor, playerHp: playerHealth, engaged: false, status: '' });
     state.enemies.forEach((enemy, i) => resetEnemy(enemy, placements[i]));
-    previousSerial = lastPlayer = undefined;
+    struck.clear();
+    strikeSerial = lastPlayer = undefined;
+  }
+
+  function syncAwake(player) {
+    const sameFloor = player.floor === state.floor;
+    if (sameFloor) pathFrame(player.u, awakePlayer);
+    let active = 0;
+    for (const enemy of state.enemies) {
+      if (!sameFloor || enemy.action === 'Gone') {
+        enemy.awake = false;
+      } else {
+        const along = Math.abs(enemy.u - player.u);
+        const frame = remnantFrame(enemy, enemyFrame);
+        const world = Math.hypot(frame.x - awakePlayer.x, frame.y - awakePlayer.y, frame.z - awakePlayer.z);
+        const near = along < REMNANT_ACTIVATION.wakeAlong || world < REMNANT_ACTIVATION.wakeWorld;
+        const far = along > REMNANT_ACTIVATION.sleepAlong && world > REMNANT_ACTIVATION.sleepWorld;
+        if (enemy.awake) {
+          if (far) enemy.awake = false;
+        } else if (near) enemy.awake = true;
+      }
+      if (enemy.awake) active++;
+    }
+    state.presence = { total: state.enemies.length, active, sleeping: state.enemies.length - active };
   }
 
   function playerLimit(player) {
+    syncAwake(player);
     let limit = Infinity;
     for (const enemy of state.enemies) {
-      if (player.floor !== state.floor || !enemy.hp || enemy.u < player.u) continue;
+      if (!enemy.awake || !enemy.hp || enemy.u < player.u) continue;
       const clearance = Math.sqrt(bodyGap ** 2 - enemy.side ** 2);
       limit = Math.min(limit, enemy.u - clearance);
     }
     return limit;
   }
 
+  function finishReaction(enemy, dt) {
+    enemy.time += dt;
+    const falling = enemy.action === 'Death';
+    if (enemy.time >= reactionDurations[enemy.action] + (falling ? 0.35 : 0)) {
+      enemy.action = falling ? 'Gone' : 'WalkForward';
+      enemy.time = 0;
+      enemy.cooldown = 0.35;
+    }
+  }
+
   function advanceEnemy(enemy, player, dt) {
     enemy.active = false;
+    if (enemy.action === 'Gone') return;
+    if (!enemy.awake) {
+      enemy.engaged = false;
+      if (enemy.action === 'Hit' || enemy.action === 'Death') finishReaction(enemy, dt);
+      return;
+    }
     const gap = enemy.u - player.u;
     enemy.engaged = gap >= 0 && player.u >= arenaStart - 1.5 && gap < aggroRange && enemy.hp > 0;
-    if (enemy.action === 'Gone') return;
     if (enemy.action === 'Hit' || enemy.action === 'Death') {
-      enemy.time += dt;
-      const falling = enemy.action === 'Death';
-      // Hold the last pose long enough for the fall to read before removing it.
-      if (enemy.time >= reactionDurations[enemy.action] + (falling ? 0.35 : 0)) {
-        enemy.action = falling ? 'Gone' : 'WalkForward';
-        enemy.time = 0;
-        enemy.cooldown = 0.35;
-      }
+      finishReaction(enemy, dt);
       return;
     }
     if (enemy.action === 'Attack') {
@@ -132,6 +199,7 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
       reset(player.floor);
       return true;
     }
+    syncAwake(player);
     for (const enemy of state.enemies) advanceEnemy(enemy, player, dt);
     state.engaged = state.enemies.some(enemy => enemy.engaged);
     return false;
@@ -140,35 +208,37 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
   const snapshot = blade => blade?.map(({ x, y, z }) => ({ x, y, z }));
   function resolvePlayerHit(player, action, playerBlade) {
     if (player.floor !== state.floor || !state.playerHp) return false;
-    if (action.serial !== previousSerial) {
-      previousSerial = action.serial;
+    if (action.serial !== strikeSerial) {
+      strikeSerial = action.serial;
+      struck.clear();
       lastPlayer = undefined;
     }
-    let struck = false;
-    for (const enemy of state.enemies) {
-      if (!enemy.hp) continue;
+    let hit = false;
+    for (let index = 0; index < state.enemies.length; index++) {
+      const enemy = state.enemies[index];
+      if (!enemy.hp || !enemy.awake || struck.has(index)) continue;
       const gap = enemy.u - player.u;
-      if (gap < 3 && gap > -0.6 && enemy.receivedSwing !== action.serial &&
+      if (gap < 3 && gap > -0.6 &&
           touchesBody(playerBlade, lastPlayer, remnantFrame(enemy, enemyFrame))) {
-        enemy.receivedSwing = action.serial;
+        struck.add(index);
         enemy.hp--;
         enemy.action = enemy.hp ? 'Hit' : 'Death';
         enemy.time = 0;
         enemy.active = false;
         enemy.swing++;
         describe(enemy.hp ? '擊中骷髏' : '骷髏已擊倒');
-        struck = true;
+        hit = true;
       }
     }
     lastPlayer = snapshot(playerBlade);
-    return struck;
+    return hit;
   }
 
   function resolveEnemyHit(player, action, enemyBlades, onImpact) {
     if (player.floor !== state.floor || !state.playerHp) return;
     let outcome;
     for (const [index, enemy] of state.enemies.entries()) {
-      if (!enemy.hp) continue;
+      if (!enemy.hp || !enemy.awake) continue;
       const gap = enemy.u - player.u;
       const blade = enemyBlades[index];
       if (enemy.active && !enemy.hitPlayer && gap < 3 &&

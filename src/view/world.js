@@ -2,7 +2,7 @@ import * as THREE from './three.js';
 import { DISPLAY } from '../config.js';
 import { buildDungeon } from './dungeon.js';
 import { THEME_ORANGE, createShared } from './materials.js';
-import { createStoneTextures } from './textures.js?v=aniso1';
+import { createStoneTextures } from './textures.js?v=bone1';
 
 export function createWorldView(canvas, cameraRig, onWebGLError) {
   let renderer;

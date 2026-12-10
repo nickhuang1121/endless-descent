@@ -17,6 +17,22 @@ function near(actual, expected, tolerance = 0.0001) {
   assert.ok(actual.distanceTo(expected) < tolerance, `${actual.toArray()} vs ${expected.toArray()}`);
 }
 
+test('sampled world reach grows and shrinks with the blade length', async () => {
+  const rig = await loadRig();
+  const sword = addPreviewSword(rig.getObjectByName('RightHand'));
+  const base = new THREE.Vector3();
+  const apex = new THREE.Vector3();
+  const reach = {};
+  for (const length of [60, 105, 150]) {
+    sword.setBladeLength(length);
+    sword.sampleBlade(base, apex);
+    reach[length] = base.distanceTo(apex);
+  }
+  assert.ok(Math.abs(reach[150] / reach[60] - 150 / 60) < 0.02);
+  assert.ok(Math.abs(reach[105] / reach[60] - 105 / 60) < 0.02);
+  console.log(JSON.stringify({ bladeReachMeters: reach }));
+});
+
 test('the blade and guard follow the V3 weapon socket through poses and length changes', async () => {
   const rig = await loadRig();
   const hand = rig.getObjectByName('RightHand');
