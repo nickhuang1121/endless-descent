@@ -14,6 +14,14 @@ export function createGame() {
   let recentRun = 0;
   let recentRoll = 0;
   let handling = { attackRate: 1, moveRate: 1 };
+  let modifiers = { attack: 1, move: 1, roll: 1 };
+
+  // Sword length and the floor boons are separate factors. Neither replaces the other.
+  function pace(kind) {
+    if (kind === 'attack') return handling.attackRate * modifiers.attack;
+    if (kind === 'move') return handling.moveRate * modifiers.move;
+    return modifiers.roll;
+  }
 
   function enter(name, startTime = 0) {
     action.name = name;
@@ -90,7 +98,7 @@ export function createGame() {
     const move = moves?.[action.name];
     const roll = action.name === 'RollBackward';
     if (!move && !roll) return dt;
-    const rate = move?.active ? handling.attackRate : 1;
+    const rate = roll ? pace('roll') : move?.active ? pace('attack') : 1;
     player.speed = 0;
     const duration = roll ? settings.rollSeconds : move.duration;
     const leftToRight = action.name === 'LeftCut' && buffered === 'RightCut' && moves.RightCrossCut;
@@ -145,7 +153,7 @@ export function createGame() {
       if (action.name !== 'Guard') enter('Guard');
       player.speed = 0;
     } else {
-      movePlayer(player, axis, remaining, run, handling.moveRate);
+      movePlayer(player, axis, remaining, run, pace('move'));
       if (player.u > limit) {
         player.u = limit;
         player.speed = Math.min(0, player.speed);
@@ -200,6 +208,13 @@ export function createGame() {
   return {
     player, action, update, setMotionSettings, combatStatus, striking,
     setSwordHandling(next) { handling = next; },
+    setPace(next = {}) {
+      modifiers = {
+        attack: next.attack ?? 1,
+        move: next.move ?? 1,
+        roll: next.roll ?? 1,
+      };
+    },
     receiveImpact(outcome) {
       if (outcome === 'Parry') {
         if (action.name !== 'Parry' || !moves?.Deflect) return false;

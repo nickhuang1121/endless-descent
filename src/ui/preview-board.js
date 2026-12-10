@@ -1,3 +1,5 @@
+import { SWORD_BASE_CM, SWORD_MAX_CM, SWORD_MIN_CM } from '../game/sword-handling.js?v=bone1';
+
 const LENGTH_KEY = 'endless-descent.preview-blade-cm';
 export function createPreviewBoard({
   board, animation, replay, blade, bladeValue, search, ip, rm, status,
@@ -16,6 +18,9 @@ export function createPreviewBoard({
     const profile = character.swordHandling;
     bladeValue.value = `${centimeters} cm · 範圍 ${percent(profile.scale)} · 重量 ${percent(profile.weight)} · 攻速 ${percent(profile.attackRate)} · 跑速 ${percent(profile.moveRate)}`;
   };
+  blade.min = String(SWORD_MIN_CM);
+  blade.max = String(SWORD_MAX_CM);
+  blade.value = String(SWORD_BASE_CM);
   try {
     const saved = localStorage.getItem(LENGTH_KEY);
     if (saved !== null && Number.isFinite(Number(saved))) blade.value = saved;

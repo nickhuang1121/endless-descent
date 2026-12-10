@@ -1,4 +1,5 @@
-import { DUNGEON, MOVEMENT } from '../config.js';
+import { DUNGEON, MOVEMENT, PROGRESSION } from '../config.js';
+import { COMBAT } from './balance.js';
 import { combatMoves } from './combat-moves.js?v=reactions1';
 import { pathFrame } from './path.js';
 
@@ -44,8 +45,8 @@ const arenaStart = DUNGEON.STAIR_RUN + 0.8;
 const bodyGap = 0.78;
 const strikeRange = 1.18;
 const aggroRange = 5;
-const health = 3;
-const playerHealth = 6;
+const health = COMBAT.remnantHp;
+const playerHealth = COMBAT.playerHp;
 const heights = [0.55, 0.90, 1.23, 1.52];
 const hitRadius = 0.31;
 
@@ -80,16 +81,19 @@ export function remnantFrame(enemy, out) {
   return out;
 }
 
-export function createRemnantEncounter(settings, reactionDurations, initialFloor = 1) {
+export function createRemnantEncounter(settings, reactionDurations, initialFloor = 1, options = {}) {
   const move = combatMoves(settings).Attack;
   const resetEnemy = (enemy, { u, side, delay = 0 }) => Object.assign(enemy, {
     u, side, hp: health, action: 'WalkForward', time: 0, active: false, awake: false,
     engaged: false, cooldown: delay, readyAfter: delay, lastBlade: undefined,
     hitPlayer: false, swing: (enemy.swing ?? -1) + 1,
   });
+  // Max HP above the base comes from the run. This encounter does not keep a second copy.
+  const bonusHp = () => Math.max(0, options.bonusHp?.() ?? 0);
+  const maxHealth = () => playerHealth + bonusHp();
   const state = {
     floor: initialFloor, enemies: placements.map(p => resetEnemy({}, p)),
-    playerHp: playerHealth, maxPlayerHp: playerHealth, engaged: false, status: '',
+    playerHp: maxHealth(), maxPlayerHp: maxHealth(), engaged: false, status: '',
     presence: { total: placements.length, active: 0, sleeping: placements.length },
   };
   const enemyFrame = {}, playerFrame = {}, awakePlayer = {};
@@ -97,11 +101,30 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
   const struck = new Set();
   const describe = text => { state.status = text; statusTime = 2; };
 
-  function reset(floor) {
-    Object.assign(state, { floor, playerHp: playerHealth, engaged: false, status: '' });
+  function beginFloor(floor) {
+    state.floor = floor;
+    state.maxPlayerHp = maxHealth();
+    state.playerHp = Math.min(state.playerHp, state.maxPlayerHp);
+    state.engaged = false;
+    state.status = '';
+    statusTime = 0;
     state.enemies.forEach((enemy, i) => resetEnemy(enemy, placements[i]));
     struck.clear();
     strikeSerial = lastPlayer = undefined;
+  }
+
+  function restartRun(player) {
+    options.onRestart?.();
+    player.floor = PROGRESSION.firstFloor;
+    state.playerHp = playerHealth;
+    beginFloor(player.floor);
+  }
+
+  function restore(amount = 0) {
+    state.maxPlayerHp = maxHealth();
+    state.playerHp = amount > 0
+      ? Math.min(state.maxPlayerHp, state.playerHp + amount)
+      : Math.min(state.playerHp, state.maxPlayerHp);
   }
 
   function syncAwake(player) {
@@ -191,12 +214,12 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
   }
 
   function advance(player, dt) {
-    if (player.floor !== state.floor) reset(player.floor);
+    if (player.floor !== state.floor && state.playerHp > 0) beginFloor(player.floor);
     if (statusTime > 0 && (statusTime -= dt) <= 0) state.status = '';
-    if (!state.playerHp) {
+    if (state.playerHp <= 0) {
       respawn -= dt;
       if (respawn > 0) return false;
-      reset(player.floor);
+      restartRun(player);
       return true;
     }
     syncAwake(player);
@@ -206,8 +229,8 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
   }
 
   const snapshot = blade => blade?.map(({ x, y, z }) => ({ x, y, z }));
-  function resolvePlayerHit(player, action, playerBlade) {
-    if (player.floor !== state.floor || !state.playerHp) return false;
+  function resolvePlayerHit(player, action, playerBlade, strike) {
+    if (player.floor !== state.floor || state.playerHp <= 0) return false;
     if (action.serial !== strikeSerial) {
       strikeSerial = action.serial;
       struck.clear();
@@ -221,12 +244,21 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
       if (gap < 3 && gap > -0.6 &&
           touchesBody(playerBlade, lastPlayer, remnantFrame(enemy, enemyFrame))) {
         struck.add(index);
-        enemy.hp--;
-        enemy.action = enemy.hp ? 'Hit' : 'Death';
+        const blow = typeof strike === 'function' ? strike() : null;
+        const damage = blow?.damage ?? COMBAT.playerDamage;
+        enemy.hp -= damage;
+        if (enemy.hp <= 1e-8) enemy.hp = 0;
+        const killed = enemy.hp === 0;
+        let healed = false;
+        if (killed && blow?.lifesteal && blow.lifestealHeal > 0 && state.playerHp < state.maxPlayerHp) {
+          state.playerHp = Math.min(state.maxPlayerHp, state.playerHp + blow.lifestealHeal);
+          healed = true;
+        }
+        enemy.action = killed ? 'Death' : 'Hit';
         enemy.time = 0;
         enemy.active = false;
         enemy.swing++;
-        describe(enemy.hp ? '擊中骷髏' : '骷髏已擊倒');
+        describe([blow?.crit ? '暴擊' : '', killed ? '骷髏已擊倒' : '擊中骷髏', healed ? '嗜血恢復' : ''].filter(Boolean).join('，'));
         hit = true;
       }
     }
@@ -235,7 +267,7 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
   }
 
   function resolveEnemyHit(player, action, enemyBlades, onImpact) {
-    if (player.floor !== state.floor || !state.playerHp) return;
+    if (player.floor !== state.floor || state.playerHp <= 0) return;
     let outcome;
     for (const [index, enemy] of state.enemies.entries()) {
       if (!enemy.hp || !enemy.awake) continue;
@@ -251,8 +283,8 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
           describe(blocked ? '架開骷髏的來擊' : '擋下骷髏的來擊');
         } else {
           outcome = 'Hit';
-          state.playerHp--;
-          describe(state.playerHp ? '受到骷髏攻擊' : '被擊倒，返回樓梯');
+          state.playerHp = Math.max(0, state.playerHp - COMBAT.remnantDamage);
+          describe(state.playerHp ? '受到骷髏攻擊' : '被擊倒，回到地下 1 層');
           if (!state.playerHp) {
             respawn = 1.3;
             break;
@@ -264,5 +296,5 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
     return outcome;
   }
 
-  return { state, playerLimit, advance, resolvePlayerHit, resolveEnemyHit, respawnU: MOVEMENT.start };
+  return { state, playerLimit, advance, resolvePlayerHit, resolveEnemyHit, restore, respawnU: MOVEMENT.start };
 }

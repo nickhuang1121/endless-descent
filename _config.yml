@@ -18,6 +18,9 @@ include:
   - LICENSE-three.txt
   - assets
   - play
+  - music
+  - sound_effects
+  - "*.mp3"
   - motion.json
   - v3.glb
   - v3.glb.gz

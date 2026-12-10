@@ -239,7 +239,7 @@ html, body {
   text-align: center;
   text-shadow: 0 1px 3px #000;
 }
-#combat-readout:not([hidden]) + #hint { visibility: hidden; }
+#combat-readout:not([hidden]) ~ #hint { visibility: hidden; }
 #combat-status { width: 158px; margin: 0 auto; }
 .move-caption { display: flex; justify-content: center; align-items: baseline; gap: 10px; }
 #move-label { color: #ffdaa3; font-size: 16px; }
@@ -310,3 +310,173 @@ html, body {
   cursor: pointer;
 }
 #loading.done { visibility: hidden; opacity: 0; pointer-events: none; }
+
+#upgrade-choice {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  align-items: center;
+  justify-content: center;
+  padding:
+    max(18px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right))
+    max(18px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  background: radial-gradient(ellipse at center, rgba(42, 24, 12, 0.5), rgba(0, 0, 0, 0.84) 72%);
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+#upgrade-choice[hidden] { display: none; }
+#upgrade-choice:not([hidden]) { display: flex; }
+.upgrade-panel {
+  width: min(960px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  text-align: center;
+}
+.upgrade-kicker {
+  margin: 0;
+  color: #ffd9a8;
+  font-size: 13px;
+  letter-spacing: 0.42em;
+  text-indent: 0.42em;
+  text-shadow: 0 1px 3px #000;
+}
+.upgrade-panel h2 {
+  margin: 8px 0 18px;
+  color: #ffc98a;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
+  text-shadow: 0 0 24px rgba(255, 140, 40, 0.45), 0 2px 4px #000;
+}
+.upgrade-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.upgrade-card {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 280px;
+  min-height: 176px;
+  padding: 16px 14px 18px;
+  border: 1px solid #85633e;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(62, 42, 26, 0.97), rgba(16, 11, 8, 0.97));
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  color: #f1dcc0;
+  font: inherit;
+  cursor: pointer;
+}
+.upgrade-card:hover,
+.upgrade-card:focus-visible {
+  border-color: #ffc98a;
+  outline: none;
+  box-shadow: 0 0 0 1px #ffc98a, 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+.upgrade-index {
+  width: 28px;
+  height: 28px;
+  border: 1px solid #d3a268;
+  border-radius: 50%;
+  color: #ffc98a;
+  font-size: 13px;
+  line-height: 26px;
+}
+.upgrade-name {
+  color: #ffe3bf;
+  font-size: 20px;
+  letter-spacing: 0.12em;
+}
+.upgrade-step {
+  color: #ffc98a;
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 16px rgba(255, 160, 60, 0.35);
+}
+.upgrade-total,
+.upgrade-cap {
+  color: #d9bfa0;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+.upgrade-effect {
+  color: #eee1d0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.upgrade-keys {
+  margin: 14px 0 0;
+  color: #d9bfa0;
+  font-size: 13px;
+  letter-spacing: 0.16em;
+}
+@media (max-width: 800px) {
+  .upgrade-cards { flex-direction: column; align-items: stretch; }
+  .upgrade-card { max-width: none; min-height: 0; }
+  .upgrade-panel h2 { font-size: 22px; }
+}
+
+#item-bar {
+  position: absolute;
+  z-index: 2;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 64px);
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+.item-slot {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 1px solid #85633e;
+  border-radius: 6px;
+  background: rgba(20, 14, 10, 0.92);
+  color: #f1dcc0;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.item-slot:not(.is-ready):not(.is-running) { opacity: 0.78; }
+.item-slot.is-spent:not(.is-running) { opacity: 0.4; }
+.item-slot.is-running { border-color: #c45b4a; }
+.item-slot:focus-visible {
+  outline: 2px solid #ffc98a;
+  outline-offset: 2px;
+}
+.item-icon {
+  width: 30px;
+  height: 30px;
+  margin-top: 4px;
+  pointer-events: none;
+}
+.item-key,
+.item-count,
+.item-time {
+  position: absolute;
+  font-size: 11px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+.item-key { top: 3px; left: 4px; color: #d9bfa0; }
+.item-count { right: 4px; bottom: 3px; color: #ffc98a; }
+.item-time {
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  color: #f0b2a4;
+  text-align: center;
+}
+.item-slot.is-running .item-count { bottom: 14px; }

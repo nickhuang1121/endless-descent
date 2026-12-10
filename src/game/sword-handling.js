@@ -1,17 +1,20 @@
-// 105 cm is the middle of the 60–150 cm slider and the 100% sword.
-export const SWORD_BASE_CM = 105;
+import { SWORD } from './balance.js';
+
+export const SWORD_BASE_CM = SWORD.baseCm;
+export const SWORD_MIN_CM = SWORD.minCm;
+export const SWORD_MAX_CM = SWORD.maxCm;
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 export function swordHandling(centimeters) {
-  const cm = clamp(centimeters, 60, 150);
-  const scale = cm / SWORD_BASE_CM;
+  const cm = clamp(centimeters, SWORD.minCm, SWORD.maxCm);
+  const scale = cm / SWORD.baseCm;
   const delta = scale - 1;
   return {
     centimeters: cm,
     scale,
     weight: scale,
-    attackRate: clamp(1 - delta * 0.85, 0.62, 1.45),
-    moveRate: clamp(1 - delta * 0.65, 0.72, 1.35),
+    attackRate: clamp(1 - delta * SWORD.attackPerScale, SWORD.attackRateMin, SWORD.attackRateMax),
+    moveRate: clamp(1 - delta * SWORD.movePerScale, SWORD.moveRateMin, SWORD.moveRateMax),
   };
 }

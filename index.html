@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Endless Descent 無限地城</title>
-  <link rel="stylesheet" href="./style.css?v=remnant1">
+  <link rel="stylesheet" href="./style.css?v=items2">
   <link rel="modulepreload" href="./vendor/three.module.min.js">
   <link rel="modulepreload" href="./vendor/addons/loaders/GLTFLoader.js">
 </head>
@@ -69,7 +69,7 @@
               <label for="preview-blade">劍刃長度</label>
               <output id="preview-blade-value" for="preview-blade"></output>
             </div>
-            <input id="preview-blade" type="range" min="60" max="150" step="1" value="105">
+            <input id="preview-blade" type="range" step="1">
           </fieldset>
         </div>
       </details>
@@ -86,6 +86,7 @@
       </div>
       <div id="combo-cue"></div>
     </div>
+    <div id="item-bar" aria-label="道具"></div>
     <div id="hint">
       <span class="touch-only">輕點出劍 · 左右滑斜斬 · 長按防禦<br>上拖移動 · 快速下滑後滾</span>
       <span class="desktop-only">W / S 移動 · 左鍵出劍 · A / D 斜斬<br>右鍵防禦 · 空白鍵後滾</span>
@@ -93,6 +94,18 @@
   </div>
 
   <div id="touch"></div>
+
+  <div id="upgrade-choice" role="dialog" aria-modal="true" aria-labelledby="upgrade-title" hidden>
+    <div class="upgrade-panel">
+      <p class="upgrade-kicker">進入下一層</p>
+      <h2 id="upgrade-title">選擇一項強化</h2>
+      <div class="upgrade-cards"></div>
+      <p class="upgrade-keys">
+        <span class="desktop-only">點擊卡片，或按 1 / 2 / 3</span>
+        <span class="touch-only">點選一張卡片</span>
+      </p>
+    </div>
+  </div>
 
   <div id="loading">
     <div class="loading-panel">
@@ -106,7 +119,7 @@
     const message = document.getElementById('loading-message');
     const retry = document.getElementById('loading-retry');
     retry.addEventListener('click', () => location.reload());
-    import('./src/main.js?v=bone1').then(({ start }) => start()).catch(error => {
+    import('./src/main.js?v=audio1').then(({ start }) => start()).catch(error => {
       if (retry.hidden) message.textContent = '遊戲啟動失敗，請重新載入。';
       retry.hidden = false;
       document.getElementById('loading-progress').hidden = true;

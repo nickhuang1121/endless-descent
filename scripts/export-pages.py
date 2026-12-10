@@ -22,6 +22,17 @@ def runtime_files():
         if Path(filename).name != filename:
             raise ValueError(f"Invalid motion asset filename: {filename}")
         files.add(PLAY / filename)
+    files.add(Path("music") / "Restrained Pulse.mp3")
+    for name in [
+        "daviddumaisaudio-sword-slash-and-swing-185432.mp3",
+        "yodguard-heavy-greatsword-slash-in-the-air-1-450242.mp3",
+        "yodguard-heavy-greatsword-slash-in-the-air-2-450243.mp3",
+        "dragon-studio-bone-break-sfx-393835.mp3",
+        "dragon-studio-armor-impact-from-sword-393843.mp3",
+        "daviddumaisaudio-sword-slash-with-metallic-impact-185435.mp3",
+        "oxidvideos-hard-footstep-453022.mp3",
+    ]:
+        files.add(Path("sound_effects") / name)
     return sorted(files)
 
 

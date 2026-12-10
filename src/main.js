@@ -1,8 +1,10 @@
 import * as THREE from './view/three.js';
-import { createRemnantEncounter } from './game/remnant-encounter.js?v=bone1';
+import { createRemnantEncounter } from './game/remnant-encounter.js?v=upgrade1';
 import { loadRemnant } from './view/remnant.js?v=bone1';
 import { DUNGEON, MAX_FRAME_SECONDS } from './config.js';
-import { createGame } from './game/game.js?v=bone1';
+import { createGame } from './game/game.js?v=upgrade1';
+import { createUpgrades, formatMeasure } from './game/upgrades.js?v=items1';
+import { createItems } from './game/items.js?v=items1';
 import { PATH } from './game/path.js';
 import { createInput } from './input.js?v=bone1';
 import { createHud } from './ui/hud.js?v=play1';
@@ -11,8 +13,10 @@ import { createPreviewBoard } from './ui/preview-board.js?v=bone1';
 import { createCameraRig } from './view/camera.js?v=sword-v3';
 import { loadCharacter } from './view/character.js?v=bone1';
 import { createPractice } from './view/practice.js?v=native1';
-import { createImpactSound } from './view/impact-sound.js';
+import { createGameAudio } from './view/audio.js?v=audio1';
 import { createCombatHud } from './ui/combat-hud.js';
+import { createUpgradeChoice } from './ui/upgrade-choice.js?v=upgrade1';
+import { createItemBar } from './ui/item-bar.js?v=items1';
 import { createWorldView } from './view/world.js?v=bone1';
 
 const $ = (id) => document.getElementById(id);
@@ -27,6 +31,32 @@ function downloadLabel(name, { loaded = 0, total = 0 } = {}) {
 export async function start() {
   const game = createGame();
   const { player } = game;
+  const upgrades = createUpgrades();
+  const items = createItems();
+  let choosing = false;
+  let encounter;
+  function subject() {
+    const state = encounter?.state;
+    if (!state) return null;
+    return {
+      hp: state.playerHp,
+      maxHp: state.maxPlayerHp,
+      heal(amount) { encounter.restore(amount); },
+    };
+  }
+  const itemBar = createItemBar($('item-bar'), {
+    blocked: () => choosing,
+    onUse: (id) => items.use(id, subject()),
+  });
+  const paintItems = () => itemBar.sync(items.view(subject()));
+  const upgradeChoice = createUpgradeChoice($('upgrade-choice'), (id) => {
+    const picked = upgrades.pick(id);
+    if (picked) {
+      game.setPace(upgrades.pace());
+      if (picked.id === 'maxHp') encounter?.restore(picked.step);
+    }
+    choosing = false;
+  });
   const hud = createHud({
     floorCode: $('floor-code'),
     floorName: $('floor-name'),
@@ -66,18 +96,25 @@ export async function start() {
   }
 
   game.setMotionSettings(character.settings);
-  let encounter, remnant;
+  let remnant;
   const enemyReadout = $('enemy-readout');
   const enemyDebug = $('enemy-debug');
   let fps = 60;
   const playerBlade = [new THREE.Vector3(), new THREE.Vector3()];
   loadRemnant(view.scene).then(enemy => {
     remnant = enemy;
-    encounter = createRemnantEncounter(enemy.settings, enemy.reactionDurations, player.floor);
+    encounter = createRemnantEncounter(enemy.settings, enemy.reactionDurations, player.floor, {
+      bonusHp: () => upgrades.bonus('maxHp'),
+      onRestart() {
+        upgrades.reset();
+        items.reset();
+        game.setPace(upgrades.pace());
+      },
+    });
   }).catch(error => console.error('Remnant enemy asset could not be loaded', error));
   const practice = createPractice(view.scene, character);
   const combatHud = createCombatHud({ place: () => practice.place(player), clear: practice.clear });
-  const strikeSound = createImpactSound();
+  const audio = createGameAudio();
 
   const input = createInput({ layer: $('touch') });
   const previewBoard = createPreviewBoard({
@@ -89,11 +126,24 @@ export async function start() {
   $('preview-controls').disabled = false;
   hud.update(player.floor, 0);
   const drawMinimap = createMinimap($('minimap'));
+  paintItems();
+  const holdFrame = (dt) => {
+    hud.update(player.floor, 1);
+    cameraRig.update(player, 0);
+    character.update(player, game.action, 0, cameraRig, false);
+    drawMinimap(player.u);
+    paintItems();
+    view.render(dt);
+  };
   view.start((elapsed) => {
     const dt = Math.min(elapsed, MAX_FRAME_SECONDS);
     fps += (1 / Math.max(dt, 1 / 240) - fps) * 0.08;
     if (character) game.setSwordHandling(character.swordHandling);
     const command = input.read();
+    if (choosing) {
+      holdFrame(dt);
+      return;
+    }
     const preview = previewBoard.sample(dt);
     hud.update(player.floor, (preview || practice.enabled || encounter?.state.engaged || command.axis || command.guard ||
       command.attack || command.roll || command.technique) ? 1 : 0);
@@ -104,9 +154,17 @@ export async function start() {
     let practiceState;
     for (let i = 0; i < steps; i++) {
       const step = dt / steps;
+      const floorBefore = player.floor;
       if (!preview) {
-        if (encounter?.state.playerHp !== 0) game.update(command, step, encounter?.playerLimit(player));
-        else if (game.action.name === 'Hit') game.update({}, step);
+        const alive = !encounter || encounter.state.playerHp > 0;
+        if (alive) {
+          items.tick(step);
+          game.update(command, step, encounter?.playerLimit(player));
+        } else if (game.action.name === 'Hit') game.update({}, step);
+      }
+      if (!preview && player.floor > floorBefore && upgradeChoice.show(player.floor, upgrades.draft())) {
+        choosing = true;
+        break;
       }
       if (!preview && encounter?.advance(player, step)) {
         player.u = encounter.respawnU;
@@ -116,11 +174,14 @@ export async function start() {
       }
       cameraRig.update(player, step);
       character.update(player, preview ?? game.action, step, cameraRig, Boolean(preview));
+      if (!preview && game.striking(character.swingDelay)) {
+        audio.swing(game.action.name, game.action.serial, character.swordHandling?.scale ?? 1);
+      }
       if (encounter) {
         if (!preview) {
           const blade = game.striking(character.swingDelay) && character.sampleBlade(...playerBlade) ? playerBlade : null;
-          if (encounter.resolvePlayerHit(player, game.action, blade)) {
-            strikeSound.play();
+          if (encounter.resolvePlayerHit(player, game.action, blade, () => upgrades.resolveStrike(items.damageBonus()))) {
+            audio.skeletonHit();
             character.impact(game.action.serial);
           }
         }
@@ -130,7 +191,8 @@ export async function start() {
             remnant.impact(index, encounter.state.enemies[index].swing);
           });
           if (reaction) {
-            strikeSound.play();
+            if (reaction === 'Hit') audio.armorHit();
+            else audio.guard();
             if (reaction !== 'Block' && game.receiveImpact(reaction)) {
               character.update(player, game.action, step, cameraRig);
             }
@@ -146,14 +208,18 @@ export async function start() {
       command.roll = command.attack = false;
       command.technique = undefined;
     }
+    if (choosing) {
+      holdFrame(dt);
+      return;
+    }
     combatHud.update(game.combatStatus(), practiceState, Boolean(preview));
     const enemy = encounter?.state;
     enemyReadout.hidden = Boolean(preview || !enemy || enemy.floor !== player.floor || !(enemy.engaged || enemy.status));
     if (!enemyReadout.hidden) {
       const alive = enemy.enemies.filter(foe => foe.hp > 0).length;
-      const close = enemy.enemies.filter(foe => foe.engaged).map(foe => foe.hp);
+      const close = enemy.enemies.filter(foe => foe.engaged).map(foe => formatMeasure(foe.hp));
       const health = close.length ? ' · 交戰 ' + close.join('／') : '';
-      const message = `殘甲骷髏剩 ${alive}/${enemy.enemies.length} · 騎士 ${enemy.playerHp}/${enemy.maxPlayerHp}` +
+      const message = `殘甲骷髏剩 ${alive}/${enemy.enemies.length} · 騎士 ${formatMeasure(enemy.playerHp)}/${formatMeasure(enemy.maxPlayerHp)}` +
         health + (enemy.status ? ' · ' + enemy.status : '');
       if (enemyReadout.textContent !== message) enemyReadout.textContent = message;
     }
@@ -163,12 +229,16 @@ export async function start() {
       const line = `敵人 ${presence.total} · 渲染 ${remnant?.rendered ?? 0} · 活躍 ${presence.active} · 休眠 ${presence.sleeping} · ${Math.round(fps)} FPS`;
       if (enemyDebug.textContent !== line) enemyDebug.textContent = line;
     }
+    if (!preview) audio.footsteps(player, game.action.name);
     drawMinimap(player.u);
+    paintItems();
     view.render(dt);
   });
   // Handy when tuning from the console.
   window.__descent = {
     player,
+    upgrades,
+    items,
     action: game.action,
     get enemy() { return encounter?.state; },
     camera: cameraRig.camera,

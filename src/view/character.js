@@ -4,7 +4,7 @@ import { CHARACTER } from '../config.js';
 import { pathFrame } from '../game/path.js';
 import { loadV3Motion } from './packed-knight-motion.js?v=native1';
 import { loadCompressedAsset } from './compressed-asset.js?v=native1';
-import { swordHandling } from '../game/sword-handling.js?v=bone1';
+import { SWORD_BASE_CM, swordHandling } from '../game/sword-handling.js?v=bone1';
 import { addPreviewSword } from './preview-sword.js?v=bone1';
 import { createSupportHand } from './support-hand.js?v=v3-legs';
 import { createFootPlacement } from './stair-feet.js?v=native1';
@@ -178,7 +178,7 @@ export async function loadCharacter(scene, onProgress, skin = defaultSkin) {
     part.frustumCulled = false;
   });
   const { setBladeLength: setMeshLength, supportTarget, sampleBlade } = addPreviewSword(rig.getObjectByName('RightHand'));
-  let handling = swordHandling(105);
+  let handling = swordHandling(SWORD_BASE_CM);
   function setBladeLength(cm) {
     setMeshLength(cm);
     handling = swordHandling(cm);
@@ -189,7 +189,7 @@ export async function loadCharacter(scene, onProgress, skin = defaultSkin) {
   contact.name = 'V3SupportGrip';
   rig.add(contact);
   const palmTarget = new THREE.Vector3();
-  setBladeLength(105);
+  setBladeLength(SWORD_BASE_CM);
   object.visible = false;
   addTorchLighting(object);
   const settings = { ...bundle.settings, clipDurations: bundle.clipDurations };
