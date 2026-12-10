@@ -13,20 +13,13 @@ import { createPreviewBoard } from './ui/preview-board.js?v=bone1';
 import { createCameraRig } from './view/camera.js?v=sword-v3';
 import { loadCharacter } from './view/character.js?v=bone1';
 import { createPractice } from './view/practice.js?v=native1';
-import { createGameAudio } from './view/audio.js?v=audio1';
+import { createGameAudio } from './view/audio.js?v=load1';
 import { createCombatHud } from './ui/combat-hud.js';
 import { createUpgradeChoice } from './ui/upgrade-choice.js?v=upgrade1';
 import { createItemBar } from './ui/item-bar.js?v=items1';
 import { createWorldView } from './view/world.js?v=bone1';
 
 const $ = (id) => document.getElementById(id);
-
-function downloadLabel(name, { loaded = 0, total = 0 } = {}) {
-  if (total > 0 && loaded >= total) return '正在準備' + name + '…';
-  const mb = bytes => (bytes / 1_000_000).toFixed(1);
-  if (total > 0) return `下載${name} · ${mb(loaded)} / ${mb(total)} MB`;
-  return loaded ? `下載${name} · ${mb(loaded)} MB` : '正在下載' + name + '…';
-}
 
 export async function start() {
   const game = createGame();
@@ -66,55 +59,52 @@ export async function start() {
   });
   const cameraRig = createCameraRig();
   const message = $('loading-message');
-  const progress = $('loading-progress');
-  message.textContent = '正在準備地城…';
-  const view = createWorldView($('scene'), cameraRig, () => {
-    message.textContent = '瀏覽器無法啟動 WebGL 2，請確認已開啟硬體加速。';
+  const showLoadError = (text, error) => {
+    message.textContent = text;
+    $('loading').classList.add('load-failed');
     $('loading-retry').hidden = false;
-  });
+    console.error(text, error);
+  };
+  let view;
+  try {
+    view = createWorldView($('scene'), cameraRig, () => {
+      showLoadError('瀏覽器無法啟動 WebGL 2，請確認已開啟硬體加速。');
+    });
+  } catch {
+    return;
+  }
 
   cameraRig.update(player, 0);
   view.render(0);
-  $('loading').classList.add('world-ready');
-  progress.hidden = false;
-  message.textContent = downloadLabel('騎士');
+  const audio = createGameAudio();
   let character;
+  let remnant;
   try {
-    character = await loadCharacter(view.scene, event => {
-      message.textContent = downloadLabel('騎士', event);
-      if (event.total > 0) {
-        progress.max = event.total;
-        progress.value = event.loaded;
-      }
-    });
+    [character, remnant] = await Promise.all([
+      loadCharacter(view.scene),
+      loadRemnant(view.scene),
+      audio.ready,
+    ]);
   } catch (error) {
-    message.textContent = '騎士載入失敗，請重新載入。';
-    progress.hidden = true;
-    $('loading-retry').hidden = false;
-    console.error('Knight asset could not be loaded', error);
+    showLoadError('載入失敗，請重新載入。', error);
     return;
   }
 
   game.setMotionSettings(character.settings);
-  let remnant;
   const enemyReadout = $('enemy-readout');
   const enemyDebug = $('enemy-debug');
   let fps = 60;
   const playerBlade = [new THREE.Vector3(), new THREE.Vector3()];
-  loadRemnant(view.scene).then(enemy => {
-    remnant = enemy;
-    encounter = createRemnantEncounter(enemy.settings, enemy.reactionDurations, player.floor, {
-      bonusHp: () => upgrades.bonus('maxHp'),
-      onRestart() {
-        upgrades.reset();
-        items.reset();
-        game.setPace(upgrades.pace());
-      },
-    });
-  }).catch(error => console.error('Remnant enemy asset could not be loaded', error));
+  encounter = createRemnantEncounter(remnant.settings, remnant.reactionDurations, player.floor, {
+    bonusHp: () => upgrades.bonus('maxHp'),
+    onRestart() {
+      upgrades.reset();
+      items.reset();
+      game.setPace(upgrades.pace());
+    },
+  });
   const practice = createPractice(view.scene, character);
   const combatHud = createCombatHud({ place: () => practice.place(player), clear: practice.clear });
-  const audio = createGameAudio();
 
   const input = createInput({ layer: $('touch') });
   const previewBoard = createPreviewBoard({

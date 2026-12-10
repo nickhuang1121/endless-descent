@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Endless Descent 無限地城</title>
-  <link rel="stylesheet" href="./style.css?v=items2">
+  <link rel="stylesheet" href="./style.css?v=load1">
   <link rel="modulepreload" href="./vendor/three.module.min.js">
   <link rel="modulepreload" href="./vendor/addons/loaders/GLTFLoader.js">
 </head>
@@ -108,21 +108,17 @@
   </div>
 
   <div id="loading">
-    <div class="loading-panel">
-      <span id="loading-message" role="status">正在載入遊戲…</span>
-      <progress id="loading-progress" aria-label="騎士下載進度" hidden></progress>
-      <button type="button" id="loading-retry" hidden>重新載入</button>
-    </div>
+    <p id="loading-message" role="status">正在載入騎士、敵人、貼圖與音樂</p>
+    <button type="button" id="loading-retry" hidden>重新載入</button>
   </div>
 
   <script type="module">
     const message = document.getElementById('loading-message');
     const retry = document.getElementById('loading-retry');
     retry.addEventListener('click', () => location.reload());
-    import('./src/main.js?v=audio1').then(({ start }) => start()).catch(error => {
+    import('./src/main.js?v=load1').then(({ start }) => start()).catch(error => {
       if (retry.hidden) message.textContent = '遊戲啟動失敗，請重新載入。';
       retry.hidden = false;
-      document.getElementById('loading-progress').hidden = true;
       console.error('Game startup failed', error);
     });
   </script>

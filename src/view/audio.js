@@ -38,14 +38,24 @@ export function createGameAudio() {
     const response = await fetch(url);
     if (!response.ok) throw new Error(response.status + ' ' + url.pathname);
     encoded.set(name, await response.arrayBuffer());
-  })).catch(error => console.error('Game audio could not be loaded', error));
+  }));
 
   async function decodeAll() {
     await loading;
+    const AudioContext = window.AudioContext ?? window.webkitAudioContext;
+    if (!AudioContext) return;
+    context ??= new AudioContext();
     await Promise.all([...encoded].map(async ([name, bytes]) => {
       if (!buffers.has(name)) buffers.set(name, await context.decodeAudioData(bytes.slice(0)));
     }));
   }
+
+  let preparing;
+  function prepare() {
+    preparing ??= decodeAll();
+    return preparing;
+  }
+  const ready = prepare();
 
   function startMusic() {
     const buffer = buffers.get('music');
@@ -68,7 +78,7 @@ export function createGameAudio() {
       context ??= new Audio();
       unlocked = true;
       resuming = context.resume()
-        .then(decodeAll)
+        .then(prepare)
         .then(startMusic)
         .catch(error => console.error('Game audio could not start', error))
         .finally(() => { resuming = undefined; });
@@ -96,6 +106,7 @@ export function createGameAudio() {
   }
 
   return {
+    ready,
     swing(name, serial, scale = 1) {
       if (serial === lastSwing) return;
       const voice = swingVoice(name, scale);
