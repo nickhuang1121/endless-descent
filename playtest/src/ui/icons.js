@@ -1,5 +1,6 @@
 // A 24-unit stroke grid keeps the etched silhouettes legible on small screens.
 const shapes = {
+  globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2C6.5 6 6.5 18 12 22 17.5 18 17.5 6 12 2ZM4 6.2Q12 10 20 6.2M4 17.8Q12 14 20 17.8',
   pause: 'M8 5v14M16 5v14',
   play: 'M7 4l12 8-12 8Z',
   again: 'M4 11a8 8 0 1 1 2 7M4 5v6h6',

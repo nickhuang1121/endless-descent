@@ -4,6 +4,12 @@ const target = 'web';
 const STORAGE_KEY = 'endless-descent.v1';
 const VERSION = 1;
 
+// Only the primary locale determines the default. A secondary Chinese
+// keyboard must not turn a French or Japanese phone into a Chinese client.
+function supportedLocale(tag) {
+  return typeof tag === 'string' && /^zh(?:[-_]|$)/i.test(tag.trim()) ? 'zh-Hant' : 'en';
+}
+
 function normalize(raw = {}) {
   const best = raw.best ?? raw.bestFloor;
   const seen = Array.isArray(raw.seen) ? raw.seen : [];
@@ -35,7 +41,7 @@ async function withDeadline(request, ms) {
 export function createPlatform({ onPause, onResume, onAudio } = {}, host = window) {
   const sdk = host.ytgame?.IN_PLAYABLES_ENV ? host.ytgame : null;
   const inPlayables = Boolean(sdk);
-  let locale = target === 'youtube' || sdk ? 'en' : 'zh-Hant';
+  let locale = 'en';
   let data = normalize();
   let audioEnabled = !sdk;
   let paused = false;
@@ -94,6 +100,8 @@ export function createPlatform({ onPause, onResume, onAudio } = {}, host = windo
   }
   // WEB-BEGIN
   if (!sdk) {
+    const browser = host.navigator;
+    locale = supportedLocale(browser?.language || browser?.languages?.[0]);
     const listen = (node, name, handler) => {
       node.addEventListener(name, handler);
       cleanup.push(() => node.removeEventListener(name, handler));
@@ -133,7 +141,7 @@ export function createPlatform({ onPause, onResume, onAudio } = {}, host = windo
     if (!sdk) return;
     try {
       const tag = await withDeadline(sdk.system.getLanguage(), 2000);
-      locale = /^zh(?:-|$)/i.test(tag) ? 'zh-Hant' : 'en';
+      locale = supportedLocale(tag);
     } catch { /* English is always available. */ }
   }
 

@@ -90,6 +90,13 @@ header {
   background: linear-gradient(#09060378, transparent 42%, transparent 64%, #090603c9);
   padding-bottom: max(env(safe-area-inset-bottom), min(13vh, 124px));
 }
+#title-language {
+  position: absolute; top: var(--top); right: max(var(--edge), env(safe-area-inset-right));
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 9px;
+  color: var(--parchment); font-size: 15px; font-weight: 600; text-shadow: 0 1px 4px #000;
+  background: linear-gradient(90deg, transparent, #120b0599 25% 80%, transparent);
+}
+#title-language .sigil { color: var(--gold); filter: drop-shadow(0 1px 3px #000); }
 #start { filter: drop-shadow(0 4px 10px #080400); letter-spacing: .06em; }
 #start:hover { filter: brightness(1.09) drop-shadow(0 4px 12px #080400); }
 #start:active { filter: brightness(1.24); }

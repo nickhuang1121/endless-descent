@@ -1,12 +1,12 @@
 import * as THREE from './view/three.js';
 import { MAX_FRAME_SECONDS } from './config.js';
-import { createPlatform } from './platform.js';
+import { createPlatform } from './platform.js?v=10ab498b67';
 import { createGame } from './game/game.js';
 import { createRun } from './game/run.js';
 import { createInput } from './input.js';
-import { createHud } from './ui/hud.js';
+import { createHud } from './ui/hud.js?v=10ab498b67';
 import { createNavigation } from './ui/navigation.js';
-import { words } from './ui/strings.js';
+import { words } from './ui/strings.js?v=10ab498b67';
 import { createCameraRig } from './view/camera.js';
 import { loadCharacter } from './view/character.js';
 import { loadRemnant } from './view/remnant.js';
@@ -32,6 +32,8 @@ export async function start() {
     onPause: () => suspend(true), onResume: () => suspend(false),
     onAudio: enabled => audio?.setMuted(!enabled || !!settings?.muted),
   });
+  document.documentElement.lang = platform.locale;
+  $('loading-message').textContent = words(platform.locale)('loading');
   platform.firstFrameReady();
   const resumed = () => platform.paused ? new Promise(resolve => { pending = resolve; }) : Promise.resolve();
   await resumed();

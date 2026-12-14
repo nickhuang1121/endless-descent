@@ -1,4 +1,4 @@
-import { icon } from './icons.js';
+import { icon } from './icons.js?v=10ab498b67';
 
 function field(className, text) {
   const node = document.createElement('span');

@@ -1,9 +1,9 @@
 import { PATH } from '../game/path.js';
 import { ITEMS } from '../game/balance.js';
 import { createItemBar } from './item-bar.js';
-import { createUpgradeChoice } from './upgrade-choice.js';
-import { icon } from './icons.js';
-import { words } from './strings.js';
+import { createUpgradeChoice } from './upgrade-choice.js?v=10ab498b67';
+import { icon } from './icons.js?v=10ab498b67';
+import { words } from './strings.js?v=10ab498b67';
 
 const $ = id => document.getElementById(id);
 const write = (node, text) => { if (node.textContent !== text) node.textContent = text; };
@@ -21,7 +21,7 @@ export function createHud({ game, run, platform, settings, configure, toggle, re
   const enemy = $('enemy'), enemyLife = enemy.querySelector('i'), combo = $('combo');
   const life = $('life').firstElementChild, progress = $('progress').firstElementChild;
   let pad = false, touch = matchMedia('(pointer: coarse)').matches;
-  let hintKey = '', noticeLeft = 0, effectLeft = 0, slotLeft = 0, tipLeft = 0, tipItem;
+  let hintKey = '', noticeKey = '', noticeLeft = 0, effectLeft = 0, slotLeft = 0, tipLeft = 0, tipItem;
   let breakLeft = 0, idle = 0, lastAction;
   const itemBar = createItemBar($('item-bar'), { blocked, onUse: run.use });
   const picker = createUpgradeChoice(choice, id => {
@@ -32,7 +32,7 @@ export function createHud({ game, run, platform, settings, configure, toggle, re
   $('pause').onclick = $('continue').onclick = toggle;
   $('retry').onclick = retry;
   $('sound').hidden = platform.inPlayables;
-  for (const [id, pref] of [['camera', 'firstPerson'], ['motion', 'reducedMotion'], ['sound', 'muted'], ['language', 'lang']]) {
+  for (const [id, pref] of [['camera', 'firstPerson'], ['motion', 'reducedMotion'], ['sound', 'muted'], ['language', 'lang'], ['title-language', 'lang']]) {
     $(id).onclick = () => {
       if (platform.paused) return;
       configure({ [pref]: pref === 'lang' ? (t.english ? 'zh-Hant' : 'en') : !settings[pref] });
@@ -52,7 +52,11 @@ export function createHud({ game, run, platform, settings, configure, toggle, re
       write($(id).querySelector('b'), t(val ? 'on' : 'off'));
     }
     write($('camera').querySelector('b'), t(settings.firstPerson ? 'first' : 'third'));
-    write($('language').querySelector('b'), t.english ? 'English' : '繁體中文');
+    $('title-language').title = t('switchLanguage');
+    $('title-language').setAttribute('aria-label', t('languageName') + ' · ' + t('switchLanguage'));
+    $('language').title = t('switchLanguage');
+    write($('start').querySelector('span'), player.floor > 1 ? t('continueRun') + ' · B' + player.floor : t('start'));
+    if (noticeLeft > 0) write(notice, t(noticeKey));
     const guide = $('controls').querySelector('dl');
     guide.replaceChildren();
     const controls = [
@@ -81,7 +85,6 @@ export function createHud({ game, run, platform, settings, configure, toggle, re
   }
   function welcome(begin) {
     const start = $('start');
-    write(start.querySelector('span'), player.floor > 1 ? t('continueRun') + ' · B' + player.floor : t('start'));
     start.onclick = begin;
     modal(title);
     start.focus({ preventScroll: true });
@@ -116,6 +119,7 @@ export function createHud({ game, run, platform, settings, configure, toggle, re
     for (const el of $('item-bar').children) el.classList.remove('used', 'gained');
   }
   function flash(key, seconds = 0.6) {
+    noticeKey = key;
     write(notice, t(key));
     noticeLeft = seconds;
   }

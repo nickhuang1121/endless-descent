@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <title>Endless Descent</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=10ab498b67">
   <link rel="modulepreload" href="./vendor/three.module.min.js">
   <link rel="modulepreload" href="./vendor/addons/loaders/GLTFLoader.js">
   <link rel="modulepreload" href="./src/action-config.js">
@@ -28,14 +28,14 @@
   <link rel="modulepreload" href="./src/game/upgrades.js">
   <link rel="modulepreload" href="./src/gesture.js">
   <link rel="modulepreload" href="./src/input.js">
-  <link rel="modulepreload" href="./src/main.js">
-  <link rel="modulepreload" href="./src/platform.js">
-  <link rel="modulepreload" href="./src/ui/hud.js">
-  <link rel="modulepreload" href="./src/ui/icons.js">
+  <link rel="modulepreload" href="./src/main.js?v=10ab498b67">
+  <link rel="modulepreload" href="./src/platform.js?v=10ab498b67">
+  <link rel="modulepreload" href="./src/ui/hud.js?v=10ab498b67">
+  <link rel="modulepreload" href="./src/ui/icons.js?v=10ab498b67">
   <link rel="modulepreload" href="./src/ui/item-bar.js">
   <link rel="modulepreload" href="./src/ui/navigation.js">
-  <link rel="modulepreload" href="./src/ui/strings.js">
-  <link rel="modulepreload" href="./src/ui/upgrade-choice.js">
+  <link rel="modulepreload" href="./src/ui/strings.js?v=10ab498b67">
+  <link rel="modulepreload" href="./src/ui/upgrade-choice.js?v=10ab498b67">
   <link rel="modulepreload" href="./src/view/audio.js">
   <link rel="modulepreload" href="./src/view/blade-trail.js">
   <link rel="modulepreload" href="./src/view/camera-collision.js">
@@ -99,6 +99,7 @@
       <h1 id="game-title"><small>Endless</small>Descent</h1>
     </div>
     <button type="button" class="primary" id="start" data-icon="play"><span></span></button>
+    <button type="button" id="title-language" data-icon="globe"><span data-text="languageName"></span></button>
   </section>
   <section id="pause-menu" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
     <div class="panel">
@@ -108,7 +109,7 @@
         <button id="camera"><span data-text="perspective"></span><b></b></button>
         <button id="sound"><span data-text="sound"></span><b></b></button>
         <button id="motion"><span data-text="motion"></span><b></b></button>
-        <button id="language"><span data-text="lang"></span><b></b></button>
+        <button id="language"><span data-text="lang"></span><b data-text="languageName"></b></button>
         <details id="controls"><summary data-text="help"></summary><dl></dl><p></p></details>
       </div>
     </div>
@@ -140,7 +141,7 @@
   <script type="module">
     const retry = document.getElementById('loading-retry');
     retry.addEventListener('click', () => location.reload());
-    import('./src/main.js').then(({ start }) => start()).catch(error => {
+    import('./src/main.js?v=10ab498b67').then(({ start }) => start()).catch(error => {
       if (retry.hidden) document.getElementById('loading-message').textContent = 'Could not load the dungeon. Check WebGL 2 support.';
       retry.hidden = false;
       console.error('Game startup failed', error);
