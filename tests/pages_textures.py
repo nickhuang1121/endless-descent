@@ -55,6 +55,12 @@ def site(root, images):
     (play / "motion.json").write_text('{"core":{"uri":"core.bin"},"banks":[]}')
     (play / "core.bin").write_bytes(b"game")
     (play / "core.bin.gz").write_bytes(gzip.compress(b"game"))
+    # These cases exercise texture validation after the exporter's file check.
+    with patch.object(exporter, "ROOT", root):
+        for path in exporter.runtime_files():
+            if path.suffix == ".mp3":
+                (root / path.parent).mkdir(exist_ok=True)
+                (root / path).touch()
     return play
 
 

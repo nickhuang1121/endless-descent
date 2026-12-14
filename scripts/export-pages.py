@@ -33,6 +33,12 @@ def runtime_files():
         "oxidvideos-hard-footstep-453022.mp3",
     ]:
         files.add(Path("sound_effects") / name)
+    # The root entry uses playtest/ as the base for its modules and packed data.
+    release = ROOT / "playtest"
+    if release.is_dir():
+        for pattern in ("index.html", "style.css", "src/**/*.js", "vendor/**/*.js",
+                        "vendor/LICENSE-three.txt", "assets/descent-*.bin"):
+            files.update(p.relative_to(ROOT) for p in release.glob(pattern) if p.is_file())
     return sorted(files)
 
 
