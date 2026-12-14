@@ -3,7 +3,7 @@ export function createNavigation({ blocked, suspended, toggle, device, use }) {
   let previous = [];
   const modal = () => document.querySelector('section:not([hidden])');
   function focus(delta) {
-    const list = [...modal().querySelectorAll('button:not([hidden]), summary')];
+    const list = [...modal().querySelectorAll('button:not([hidden]):not(:disabled), summary')];
     if (!list.length) return;
     const index = list.indexOf(document.activeElement);
     const next = list[index < 0 ? 0 : (index + delta + list.length) % list.length];
@@ -49,7 +49,7 @@ export function createNavigation({ blocked, suspended, toggle, device, use }) {
       if (pressed[12] || pressed[14]) focus(-1);
       if (pressed[13] || pressed[15]) focus(1);
       if (pressed[0] && modal().contains(document.activeElement)) document.activeElement.click();
-      else if (pressed[1] && !document.getElementById('pause-menu').hidden) toggle();
+      else if (pressed[1] && ['pause-menu', 'reset-menu'].includes(modal().id)) toggle();
       return;
     }
     if (blocked()) return;

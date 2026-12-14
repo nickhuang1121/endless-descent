@@ -16,8 +16,14 @@ test('Pages export ships playable skins and the declared shared runtime banks', 
     assert.ok(existsSync(join(output, entry)), entry);
   }
   const index = readFileSync(join(output, 'index.html'), 'utf8');
-  assert.equal(index, readFileSync(join(output, 'playtest/index.html'), 'utf8')
-    .replaceAll('href="./', 'href="./playtest/').replace("import('./src/", "import('./playtest/src/"));
+  const bookmark = readFileSync(join(output, 'playtest/index.html'), 'utf8');
+  assert.match(bookmark, /http-equiv="refresh" content="0; url=\.\.\/\?v=[a-f0-9]+"/);
+  assert.doesNotMatch(bookmark, /<canvas|<script|id="start"/);
+  assert.match(index, /id="clear-progress"/);
+  assert.match(index, /import\('\.\/playtest\/src\/main\.js\?v=[a-f0-9]+'\)/);
+  for (const [, path] of index.matchAll(/href="\.\/(playtest\/[^"?]+)/g)) {
+    assert.ok(existsSync(join(output, path)), path);
+  }
   assert.match(index, /id="start"/);
   assert.doesNotMatch(index, /id="preview-board"/);
   for (const entry of ['style.css', 'src/main.js', 'vendor/three.module.min.js']) {

@@ -3,6 +3,8 @@
 const target = 'web';
 const STORAGE_KEY = 'endless-descent.v1';
 const VERSION = 1;
+const WRITE_TIMEOUT = 3500;
+const TIMEOUT = Symbol('timeout');
 
 // Only the primary locale determines the default. A secondary Chinese
 // keyboard must not turn a French or Japanese phone into a Chinese client.
@@ -31,7 +33,7 @@ function normalize(raw = {}) {
 async function withDeadline(request, ms) {
   let timer;
   try {
-    const deadline = new Promise((_, reject) => { timer = setTimeout(reject, ms); });
+    const deadline = new Promise((_, reject) => { timer = setTimeout(() => reject(TIMEOUT), ms); });
     return await Promise.race([request, deadline]);
   } finally {
     clearTimeout(timer);
@@ -52,6 +54,7 @@ export function createPlatform({ onPause, onResume, onAudio } = {}, host = windo
   let lastSave;
   let lastScore = 0;
   let retrySave = false;
+  let clearing = false;
   let queue = Promise.resolve();
   const cleanup = [];
 
@@ -147,14 +150,68 @@ export function createPlatform({ onPause, onResume, onAudio } = {}, host = windo
 
   const ready = Promise.all([load(), language()]);
 
+  function encode(next) {
+    return JSON.stringify({ ...next, lang: sdk ? undefined : next.lang });
+  }
+
+  async function persist(encoded) {
+    // WEB-BEGIN
+    if (!sdk) {
+      // Don't overwrite another tab's newer version or restore its deleted run.
+      if (host.localStorage.getItem(STORAGE_KEY) !== lastSave) {
+        writable = false;
+        throw new Error('Stale save');
+      }
+      if (encoded !== lastSave) host.localStorage.setItem(STORAGE_KEY, encoded);
+      lastSave = encoded;
+      return true;
+    }
+    // WEB-END
+    if (encoded !== lastSave) {
+      try {
+        await withDeadline(sdk.game.saveData(encoded), WRITE_TIMEOUT);
+      } catch (error) {
+        // An uncancellable write may still land later. Don't race it with a
+        // newer checkpoint or reset until a fresh load establishes the state.
+        if (error === TIMEOUT) writable = false;
+        throw error;
+      }
+      lastSave = encoded;
+    }
+    return true;
+  }
+
+  // Only the settings confirmation can request a reset. Never put it in the
+  // retry queue or expose a cleared checkpoint before storage acknowledges it.
+  async function clearProgress() {
+    if (!writable || clearing) return false;
+    clearing = true;
+    try {
+      if (sdk) await withDeadline(queue, WRITE_TIMEOUT);
+      if (!writable) return false;
+      const next = normalize({ ...data, best: 0, seen: [], run: null });
+      await persist(encode(next));
+      lastScore = Math.max(lastScore, data.best);
+      data = next;
+      retrySave = false;
+      return true;
+    } catch {
+      warn();
+      return false;
+    } finally {
+      clearing = false;
+    }
+  }
+
   // Snapshot immediately so a retry or a later floor cannot mutate an in-flight
   // checkpoint. Serialize cloud writes so an older run can't replace a new one.
   function save(patch = {}) {
+    if (clearing) return Promise.resolve(false);
     const next = normalize({ ...data, ...patch });
     next.best = Math.max(next.best, data.best);
     let encoded;
     try {
-      encoded = JSON.stringify({ ...next, lang: sdk ? undefined : next.lang });
+      encoded = encode(next);
       if (new TextEncoder().encode(encoded).length >= 64 * 1024) throw new Error('Save too large');
       data = JSON.parse(encoded);
       data.lang = next.lang;
@@ -164,34 +221,30 @@ export function createPlatform({ onPause, onResume, onAudio } = {}, host = windo
     }
     if (!writable) return Promise.resolve(false);
     retrySave = false;
+    const failed = () => { retrySave = writable; warn(); return false; };
     // WEB-BEGIN
-    if (!sdk) {
-      try {
-        if (encoded !== lastSave) host.localStorage.setItem(STORAGE_KEY, encoded);
-        lastSave = encoded;
-        return Promise.resolve(true);
-      } catch {
-        retrySave = true;
-        return Promise.resolve(false);
-      }
-    }
+    if (!sdk) return persist(encoded).catch(failed);
     // WEB-END
     queue = queue.then(async () => {
-      if (encoded !== lastSave) {
-        await sdk.game.saveData(encoded);
-        lastSave = encoded;
-      }
+      if (!writable) return false;
+      await persist(encoded);
       if (!paused && next.best > lastScore && sdk.engagement?.sendScore) {
-        await sdk.engagement.sendScore({ value: next.best });
+        try {
+          await withDeadline(sdk.engagement.sendScore({ value: next.best }), WRITE_TIMEOUT);
+        } catch (error) {
+          // A timed-out submission can still arrive. Don't submit it twice.
+          if (error !== TIMEOUT) throw error;
+          warn();
+        }
         lastScore = next.best;
       }
       return true;
-    }).catch(() => { retrySave = true; warn(); return false; });
+    }).catch(failed);
     return queue;
   }
 
   return {
-    inPlayables, release: target !== 'development', ready, firstFrameReady, gameReady, save,
+    inPlayables, release: target !== 'development', ready, firstFrameReady, gameReady, save, clearProgress,
     get locale() { return data.lang ?? locale; },
     get paused() { return paused; },
     get data() { return data; },

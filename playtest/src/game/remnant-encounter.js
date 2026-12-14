@@ -87,7 +87,7 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
       state.enemies.push(Object.assign(enemy, slot, {
         index, hp: spec.hp, maxHp: spec.hp, scale: spec.scale, armored: Boolean(spec.armored),
         action: 'WalkForward', time: 0, phase: 1, warning: 0, windup: 0, damage: 0,
-        active: false, awake: false, engaged: false, cooldown: 0, lastBlade: null,
+        active: false, awake: false, engaged: false, cooldown: options.openingDelay?.(floor, index) ?? 0, lastBlade: null,
         hitPlayer: false, swing: (enemy.swing ?? -1) + 1, hitSerial: 0,
         swings: 0, braced: false, blocking: false, blocked: false, counter: false,
       }));
@@ -163,7 +163,9 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
     const fast = (type === 'elite' && swings % 2 === 1) ||
       (type === 'boss' && phase === 2 && swings % 3 !== 0);
     const windup = enemy.counter ? 0.51 : fast ? 0.53 : REMNANTS[type].windup;
-    enemy.windup = windup * (1 - 0.09 * state.pressure);
+    // Stretch the real tell and its collision window together on the first swing.
+    const opening = swings === 0 ? options.openingWindup?.(state.floor, enemy.index) : 0;
+    enemy.windup = Math.max(opening || 0, windup * (1 - 0.09 * state.pressure));
     enemy.damage = type === 'heavy' || (type === 'boss' && !fast) ? 2 : COMBAT.remnantDamage;
     enemy.action = 'Attack';
     enemy.warning = 0.001;
@@ -232,7 +234,11 @@ export function createRemnantEncounter(settings, reactionDurations, initialFloor
       return;
     }
     enemy.cooldown = Math.max(0, enemy.cooldown - dt);
-    if (enemy.cooldown > 0) return;
+    if (enemy.cooldown > 0) {
+      // Settle into the idle pose in reach instead of freezing mid-stride.
+      if (enemy.action === 'WalkForward') enemy.action = 'Idle';
+      return;
+    }
     if (enemy.type === 'guard' && !enemy.blocking && !enemy.counter) {
       enemy.blocking = true;
       enemy.action = 'Guard';

@@ -1,7 +1,7 @@
 import { createItems } from './items.js';
 import { createUpgrades } from './upgrades.js';
 import { UPGRADES } from './balance.js';
-import { createRemnantEncounter } from './remnant-encounter.js';
+import { createRemnantEncounter } from './remnant-encounter.js?v=6243ed7de4';
 
 // Enter near the foot of the stair. Subsequent floors retain the continuous stair seam.
 const ENTRY = 15.5;
@@ -39,6 +39,8 @@ export function createRun({ game, settings, reactions, data = {}, save = () => {
   const encounter = createRemnantEncounter(settings, reactions, player.floor, {
     seed: Number.isInteger(checkpoint?.seed) ? checkpoint.seed : undefined,
     random, bonusHp: () => upgrades.bonus('maxHp'), onEvent,
+    openingDelay: (floor, index) => floor === 1 && index === 0 && !seen.has('b1-hit') ? 1.25 : 0,
+    openingWindup: (floor, index) => floor === 1 && index < 2 && !seen.has('b1-block') ? 1.55 : 0,
   });
   const { state } = encounter;
   if (checkpoint) state.playerHp = Math.min(checkpoint.hp, state.maxPlayerHp);
@@ -47,10 +49,13 @@ export function createRun({ game, settings, reactions, data = {}, save = () => {
     heal: amount => encounter.restore(amount),
   };
 
-  function mark(key) {
-    if (seen.has(key)) return;
+  // The old move/attack/guard flags only recorded input, even a missed swing.
+  // Keep them for later floors, and save the B1 lessons on actual progress.
+  function mark(key, lesson) {
+    const size = seen.size;
     seen.add(key);
-    save({ seen: [...seen] });
+    if (lesson && player.floor === 1) seen.add(lesson);
+    if (seen.size !== size) save({ seen: [...seen] });
   }
 
   // Snapshots are taken only at an entrance, never half-way through a fight.
@@ -78,7 +83,10 @@ export function createRun({ game, settings, reactions, data = {}, save = () => {
 
   function onEvent(event) {
     emit(event);
-    if (event.type !== 'strike' || !event.killed) return;
+    if (event.type === 'block' || event.type === 'parry') mark('guard', 'b1-block');
+    if (event.type !== 'strike') return;
+    mark('attack', 'b1-hit');
+    if (!event.killed) return;
     stats.kills++;
     dryKills++;
     if (event.enemy.type === 'elite' || event.enemy.type === 'boss') {
@@ -132,7 +140,11 @@ export function createRun({ game, settings, reactions, data = {}, save = () => {
     if (!stats.started && (command.axis || command.attack || command.guard || command.roll || command.technique)) {
       stats.started = true;
     }
-    if (command.axis > 0) mark('move');
+    if (command.axis > 0) {
+      if (player.floor !== 1 || stats.cruising || player.u >= ENTRY + 1.25) mark('move', 'b1-move');
+      if (player.floor === 1 && stats.kills === 1 && (stats.cruising || player.u > state.enemies[0].u + 1))
+        mark('b1-next');
+    }
     if (command.axis >= 0.98 && gap > 5 && !state.engaged) {
       runUp += dt;
       command.runAmount = Math.max(command.runAmount || 0, ramp((runUp - 0.25) / 0.35));
@@ -157,7 +169,6 @@ export function createRun({ game, settings, reactions, data = {}, save = () => {
     if (action.name === 'Deflect') mark('parry');
     if (action.name === 'RollBackward') mark('roll');
     if (action.name === 'Guard' || action.name === 'Deflect') mark('guard');
-    if (action.active && state.engaged) mark('attack');
     if (next) {
       if (state.kind === 'blessing') recover(state.maxPlayerHp * 0.5);
       // A first taste at B2, then every three completed floors.
@@ -188,7 +199,11 @@ export function createRun({ game, settings, reactions, data = {}, save = () => {
     emit({ type: 'end', record: stats.record });
   }
 
-  function restart() {
+  function restart({ clearProgress = false } = {}) {
+    if (clearProgress) {
+      best = 0;
+      seen.clear();
+    }
     stop();
     upgrades.reset();
     items.reset();

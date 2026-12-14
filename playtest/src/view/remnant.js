@@ -3,7 +3,7 @@ import { equipCrest, contactShadow } from './relics.js';
 import { GLTFLoader } from '../../vendor/addons/loaders/GLTFLoader.js';
 import { createHitStop } from './hit-stop.js';
 import { pathFrame } from '../game/path.js';
-import { REMNANT_REACTIONS, remnantFrame, remnantRoster } from '../game/remnant-encounter.js';
+import { REMNANT_REACTIONS, remnantFrame, remnantRoster } from '../game/remnant-encounter.js?v=6243ed7de4';
 import { loadV3Motion } from './packed-knight-motion.js';
 import { loadCompressedAsset } from './compressed-asset.js';
 import { assertV3Skeleton } from './character.js';
@@ -248,7 +248,7 @@ function createView(scene, rig, clips, index, boneMaterial, guardStart) {
       else if ((state.action !== 'Hit' && state.action !== 'Death') || !current) {
         object.rotation.y = Math.atan2(-frame.tx, -frame.tz);
       }
-      const idle = !state.engaged && state.action === 'WalkForward' && !state.active;
+      const idle = state.action === 'Idle' || (!state.engaged && state.action === 'WalkForward' && !state.active);
       idleTime += dt;
       if (idle && current === 'Idle' && !newlyVisible && distanceSq > 100 && (resting += dt) < 0.10) return null;
       resting = 0;

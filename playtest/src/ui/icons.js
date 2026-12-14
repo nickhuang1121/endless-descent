@@ -1,6 +1,7 @@
 // A 24-unit stroke grid keeps the etched silhouettes legible on small screens.
 const shapes = {
   globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2C6.5 6 6.5 18 12 22 17.5 18 17.5 6 12 2ZM4 6.2Q12 10 20 6.2M4 17.8Q12 14 20 17.8',
+  erase: 'M3 6h18M9 6V3h6v3M5.5 6l1.2 15h10.6l1.2-15M10 10l.4 7M14 10l-.4 7',
   pause: 'M8 5v14M16 5v14',
   play: 'M7 4l12 8-12 8Z',
   again: 'M4 11a8 8 0 1 1 2 7M4 5v6h6',
@@ -32,5 +33,27 @@ export function icon(key) {
   const path = document.createElementNS(ns, 'path');
   path.setAttribute('d', shapes[key]);
   svg.append(path);
+  return svg;
+}
+
+// Keep the direction and contact point readable even with animation disabled.
+export function gesture(kind) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 40 48');
+  svg.setAttribute('class', 'gesture ' + kind);
+  svg.setAttribute('aria-hidden', 'true');
+  function path(d) {
+    const node = document.createElementNS(ns, 'path');
+    node.setAttribute('d', d);
+    svg.append(node);
+  }
+  if (kind === 'up') {
+    path('M9 10l7-7 7 7M11 15l5-5 5 5');
+  } else {
+    path('M7 17a9 9 0 1 1 18 0 9 9 0 1 1-18 0Z');
+    if (kind === 'hold') path('M3 17a13 13 0 1 1 26 0');
+  }
+  path('M13.5 32V19a2.5 2.5 0 0 1 5 0v8-2a2.5 2.5 0 0 1 5 0v3-1.5a2.5 2.5 0 0 1 5 0V30v-1a2.5 2.5 0 0 1 5 0v5q0 5-4 10H16L6 32q-2-3 1-4 2-1 6.5 4Z');
   return svg;
 }

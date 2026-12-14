@@ -1,15 +1,15 @@
 import * as THREE from './view/three.js';
 import { MAX_FRAME_SECONDS } from './config.js';
-import { createPlatform } from './platform.js?v=10ab498b67';
+import { createPlatform } from './platform.js?v=6243ed7de4';
 import { createGame } from './game/game.js';
-import { createRun } from './game/run.js';
+import { createRun } from './game/run.js?v=6243ed7de4';
 import { createInput } from './input.js';
-import { createHud } from './ui/hud.js?v=10ab498b67';
-import { createNavigation } from './ui/navigation.js';
-import { words } from './ui/strings.js?v=10ab498b67';
+import { createHud } from './ui/hud.js?v=6243ed7de4';
+import { createNavigation } from './ui/navigation.js?v=6243ed7de4';
+import { words } from './ui/strings.js?v=6243ed7de4';
 import { createCameraRig } from './view/camera.js';
 import { loadCharacter } from './view/character.js';
-import { loadRemnant } from './view/remnant.js';
+import { loadRemnant } from './view/remnant.js?v=6243ed7de4';
 import { createGameAudio } from './view/audio.js';
 import { createWorldView } from './view/world.js';
 
@@ -24,7 +24,7 @@ export async function start() {
     document.body.classList.toggle('suspended', value);
     input?.reset();
     run?.stop();
-    audio?.setPaused(value || paused || lost);
+    audio?.setPaused(value || paused || lost || waiting);
     view?.setPaused(value || lost);
     if (!value) { pending?.(); pending = null; }
   }
@@ -83,12 +83,14 @@ export async function start() {
   const suspended = () => platform.paused || lost;
   const blocked = () => waiting || suspended() || paused || stats.dead || stats.offers.length > 0;
   input = createInput({ layer: $('touch'), blocked });
-  hud = createHud({ game, run, settings, platform, configure, blocked, toggle, retry });
+  hud = createHud({ game, run, settings, platform, configure, blocked, toggle, retry,
+    clearProgress: debug ? null : clearProgress });
   const nav = createNavigation({ blocked, suspended, toggle, device: hud.device, use: run.use });
 
   function begin() {
     if (!waiting || suspended()) return;
     waiting = false;
+    audio.setPaused(false);
     audio.begin();
     input.reset();
     hud.reset();
@@ -98,6 +100,7 @@ export async function start() {
 
   function toggle() {
     if (waiting || suspended() || stats.dead || stats.offers.length) return;
+    if (paused && hud.dismissReset()) return;
     paused = !paused;
     run.stop();
     input.reset();
@@ -117,10 +120,22 @@ export async function start() {
   });
 
   function retry() {
-    if (suspended() || !stats.dead) return;
+    if (!suspended() && stats.dead) restart(false);
+  }
+
+  async function clearProgress() {
+    if (!paused || suspended() || debug || !await platform.clearProgress()) return false;
+    // The menu already suspended audio. Keep it silent until Start is pressed again.
+    waiting = true;
+    paused = false;
+    restart(true);
+    return true;
+  }
+
+  function restart(clearProgress) {
     input.reset();
     practice?.clear();
-    run.restart();
+    run.restart({ clearProgress });
     audio.reset();
     remnant.reset();
     character.reset();

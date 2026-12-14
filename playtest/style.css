@@ -123,6 +123,26 @@ h1 small { display: block; font-size: .42em; letter-spacing: .43em; text-indent:
 }
 #hint .sigil { flex: none; color: var(--gold); }
 #hint.swipe .sigil { animation: raise 1.45s infinite ease-in-out; }
+#hint .gesture {
+  flex: none; width: 38px; height: 46px; overflow: visible;
+  fill: none; stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round;
+  filter: drop-shadow(0 1px 2px #100802);
+}
+.gesture path:last-child { fill: #352312; stroke: var(--parchment); }
+.gesture.up path:last-child { animation: slide-finger 1.45s ease-in-out infinite; }
+.gesture.tap path:last-child { transform-origin: 16px 17px; animation: tap-finger 1.1s ease-out infinite; }
+.gesture.tap path:first-child, .gesture.hold path:first-child { transform-origin: 16px 17px; animation: contact 1.1s ease-out infinite; }
+.gesture.hold path:first-child { animation-duration: 1.75s; }
+@keyframes slide-finger {
+  0%, 16% { transform: translateY(5px); }
+  54%, 78% { transform: translateY(-6px); }
+}
+@keyframes tap-finger { 0%, 38%, 100% { transform: translateY(4px); } 12%, 22% { transform: scale(.86); } }
+@keyframes contact {
+  0%, 9% { opacity: 0; transform: scale(.5); }
+  16% { opacity: 1; }
+  76%, 100% { opacity: 0; transform: scale(1.5); }
+}
 #hint.tip { left: max(var(--edge), env(safe-area-inset-left)); transform: none; font-size: 14px; }
 #hint.tip::before { content: ''; border: 5px solid transparent; border-top-color: var(--gold); position: absolute; bottom: -9px; left: 23px; }
 #hint.tip.rage::before { left: 90px; }
@@ -174,6 +194,17 @@ h2 { font: 500 clamp(28px, 6vmin, 40px)/1.15 var(--serif); letter-spacing: .055e
 #settings button, #controls { border-bottom: 1px solid #6c4c2f; width: 100%; }
 #settings button, #controls summary { display: flex; align-items: center; justify-content: space-between; text-align: left; gap: 10px; min-height: 51px; }
 #settings b { color: var(--gold); text-align: right; font-weight: 500; }
+#settings #clear-progress { flex-direction: row-reverse; border: none; color: #f5aa91; }
+#reset-title { margin-bottom: 16px; }
+#reset-description { line-height: 1.65; color: #eedec4; text-wrap: balance; }
+#reset-actions { display: flex; gap: 16px; margin-top: 24px; }
+#reset-actions button { flex: 1; font-size: 16px; }
+#reset-confirm {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  color: #ffc3a9; border-block: 1px solid #b2674f; background: #581a1266;
+}
+#reset-actions button:disabled { opacity: .55; }
+#reset-status { margin-top: 16px; color: #ffc3a9; }
 #controls summary::after { content: '+'; color: var(--gold); font-size: 22px; }
 #controls[open] summary::after { content: '−'; }
 #controls dl { display: grid; grid-template-columns: auto 1fr; gap: 10px; font-size: 14px; text-align: left; }

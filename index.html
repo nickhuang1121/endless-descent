@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <title>Endless Descent</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./playtest/style.css?v=10ab498b67">
+  <link rel="stylesheet" href="./playtest/style.css?v=6243ed7de4">
   <link rel="modulepreload" href="./playtest/vendor/three.module.min.js">
   <link rel="modulepreload" href="./playtest/vendor/addons/loaders/GLTFLoader.js">
   <link rel="modulepreload" href="./playtest/src/action-config.js">
@@ -21,21 +21,21 @@
   <link rel="modulepreload" href="./playtest/src/game/items.js">
   <link rel="modulepreload" href="./playtest/src/game/movement.js">
   <link rel="modulepreload" href="./playtest/src/game/path.js">
-  <link rel="modulepreload" href="./playtest/src/game/remnant-encounter.js">
+  <link rel="modulepreload" href="./playtest/src/game/remnant-encounter.js?v=6243ed7de4">
   <link rel="modulepreload" href="./playtest/src/game/roll.js">
-  <link rel="modulepreload" href="./playtest/src/game/run.js">
+  <link rel="modulepreload" href="./playtest/src/game/run.js?v=6243ed7de4">
   <link rel="modulepreload" href="./playtest/src/game/sword-handling.js">
   <link rel="modulepreload" href="./playtest/src/game/upgrades.js">
   <link rel="modulepreload" href="./playtest/src/gesture.js">
   <link rel="modulepreload" href="./playtest/src/input.js">
-  <link rel="modulepreload" href="./playtest/src/main.js?v=10ab498b67">
-  <link rel="modulepreload" href="./playtest/src/platform.js?v=10ab498b67">
-  <link rel="modulepreload" href="./playtest/src/ui/hud.js?v=10ab498b67">
-  <link rel="modulepreload" href="./playtest/src/ui/icons.js?v=10ab498b67">
+  <link rel="modulepreload" href="./playtest/src/main.js?v=6243ed7de4">
+  <link rel="modulepreload" href="./playtest/src/platform.js?v=6243ed7de4">
+  <link rel="modulepreload" href="./playtest/src/ui/hud.js?v=6243ed7de4">
+  <link rel="modulepreload" href="./playtest/src/ui/icons.js?v=6243ed7de4">
   <link rel="modulepreload" href="./playtest/src/ui/item-bar.js">
-  <link rel="modulepreload" href="./playtest/src/ui/navigation.js">
-  <link rel="modulepreload" href="./playtest/src/ui/strings.js?v=10ab498b67">
-  <link rel="modulepreload" href="./playtest/src/ui/upgrade-choice.js?v=10ab498b67">
+  <link rel="modulepreload" href="./playtest/src/ui/navigation.js?v=6243ed7de4">
+  <link rel="modulepreload" href="./playtest/src/ui/strings.js?v=6243ed7de4">
+  <link rel="modulepreload" href="./playtest/src/ui/upgrade-choice.js?v=6243ed7de4">
   <link rel="modulepreload" href="./playtest/src/view/audio.js">
   <link rel="modulepreload" href="./playtest/src/view/blade-trail.js">
   <link rel="modulepreload" href="./playtest/src/view/camera-collision.js">
@@ -47,7 +47,7 @@
   <link rel="modulepreload" href="./playtest/src/view/packed-knight-motion.js">
   <link rel="modulepreload" href="./playtest/src/view/preview-sword.js">
   <link rel="modulepreload" href="./playtest/src/view/relics.js">
-  <link rel="modulepreload" href="./playtest/src/view/remnant.js">
+  <link rel="modulepreload" href="./playtest/src/view/remnant.js?v=6243ed7de4">
   <link rel="modulepreload" href="./playtest/src/view/sound-bank.js">
   <link rel="modulepreload" href="./playtest/src/view/stair-feet.js">
   <link rel="modulepreload" href="./playtest/src/view/support-hand.js">
@@ -111,7 +111,19 @@
         <button id="motion"><span data-text="motion"></span><b></b></button>
         <button id="language"><span data-text="lang"></span><b data-text="languageName"></b></button>
         <details id="controls"><summary data-text="help"></summary><dl></dl><p></p></details>
+        <button id="clear-progress" data-icon="erase"><span data-text="clearProgress"></span></button>
       </div>
+    </div>
+  </section>
+  <section id="reset-menu" role="alertdialog" aria-modal="true" aria-labelledby="reset-title" aria-describedby="reset-description" hidden>
+    <div class="panel">
+      <h2 id="reset-title" data-text="resetTitle"></h2>
+      <p id="reset-description" data-text="resetDescription"></p>
+      <div id="reset-actions">
+        <button id="reset-cancel" class="primary" data-text="cancel"></button>
+        <button id="reset-confirm" data-icon="erase"><span data-text="erase"></span></button>
+      </div>
+      <p id="reset-status" role="status" hidden></p>
     </div>
   </section>
   <section id="upgrade-choice" role="dialog" aria-modal="true" aria-labelledby="upgrade-title" hidden>
@@ -141,7 +153,7 @@
   <script type="module">
     const retry = document.getElementById('loading-retry');
     retry.addEventListener('click', () => location.reload());
-    import('./playtest/src/main.js?v=10ab498b67').then(({ start }) => start()).catch(error => {
+    import('./playtest/src/main.js?v=6243ed7de4').then(({ start }) => start()).catch(error => {
       if (retry.hidden) document.getElementById('loading-message').textContent = 'Could not load the dungeon. Check WebGL 2 support.';
       retry.hidden = false;
       console.error('Game startup failed', error);

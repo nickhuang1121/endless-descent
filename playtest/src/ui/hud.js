@@ -1,9 +1,9 @@
 import { PATH } from '../game/path.js';
 import { ITEMS } from '../game/balance.js';
 import { createItemBar } from './item-bar.js';
-import { createUpgradeChoice } from './upgrade-choice.js?v=10ab498b67';
-import { icon } from './icons.js?v=10ab498b67';
-import { words } from './strings.js?v=10ab498b67';
+import { createUpgradeChoice } from './upgrade-choice.js?v=6243ed7de4';
+import { icon, gesture } from './icons.js?v=6243ed7de4';
+import { words } from './strings.js?v=6243ed7de4';
 
 const $ = id => document.getElementById(id);
 const write = (node, text) => { if (node.textContent !== text) node.textContent = text; };
@@ -11,12 +11,15 @@ const show = (node, visible) => { if (node.hidden === visible) node.hidden = !vi
 const fill = (node, ratio) => { node.style.transform = 'scaleX(' + Math.max(0, Math.min(1, ratio)).toFixed(3) + ')'; };
 const duration = n => [Math.floor(n / 60), Math.floor(n % 60)].map(v => String(v).padStart(2, '0')).join(':');
 
-export function createHud({ game, run, platform, settings, configure, toggle, retry, blocked }) {
+export function createHud({ game, run, platform, settings, configure, toggle, retry, blocked, clearProgress }) {
   const { player, action } = game;
   const { seen, state, stats } = run;
   const wind = $('wind');
   let t;
   const title = $('title-screen'), menu = $('pause-menu'), result = $('result'), choice = $('upgrade-choice');
+  const confirmation = $('reset-menu'), clear = $('clear-progress'), cancel = $('reset-cancel');
+  const confirm = $('reset-confirm'), status = $('reset-status');
+  let clearing = false;
   const hud = $('hud'), hint = $('hint'), notice = $('notice'), shade = $('shade');
   const enemy = $('enemy'), enemyLife = enemy.querySelector('i'), combo = $('combo');
   const life = $('life').firstElementChild, progress = $('progress').firstElementChild;
@@ -32,6 +35,35 @@ export function createHud({ game, run, platform, settings, configure, toggle, re
   $('pause').onclick = $('continue').onclick = toggle;
   $('retry').onclick = retry;
   $('sound').hidden = platform.inPlayables;
+  clear.hidden = !clearProgress;
+  clear.onclick = () => {
+    if (platform.paused || menu.hidden || !clearProgress) return;
+    status.hidden = true;
+    modal(confirmation);
+    cancel.focus({ preventScroll: true });
+  };
+  function dismissReset() {
+    if (confirmation.hidden) return false;
+    if (!clearing && !platform.paused) {
+      modal(menu);
+      clear.focus();
+      clear.scrollIntoView({ block: 'nearest' });
+    }
+    return true;
+  }
+  cancel.onclick = dismissReset;
+  confirm.onclick = async () => {
+    if (clearing || platform.paused || confirmation.hidden) return;
+    clearing = cancel.disabled = confirm.disabled = true;
+    status.hidden = false;
+    write(status, t('clearing'));
+    const ok = await clearProgress();
+    clearing = cancel.disabled = confirm.disabled = false;
+    if (!ok) {
+      write(status, t(platform.writable ? 'resetFailed' : 'resetUnavailable'));
+      cancel.focus();
+    }
+  };
   for (const [id, pref] of [['camera', 'firstPerson'], ['motion', 'reducedMotion'], ['sound', 'muted'], ['language', 'lang'], ['title-language', 'lang']]) {
     $(id).onclick = () => {
       if (platform.paused) return;
@@ -55,7 +87,7 @@ export function createHud({ game, run, platform, settings, configure, toggle, re
     $('title-language').title = t('switchLanguage');
     $('title-language').setAttribute('aria-label', t('languageName') + ' · ' + t('switchLanguage'));
     $('language').title = t('switchLanguage');
-    write($('start').querySelector('span'), player.floor > 1 ? t('continueRun') + ' · B' + player.floor : t('start'));
+    labelStart();
     if (noticeLeft > 0) write(notice, t(noticeKey));
     const guide = $('controls').querySelector('dl');
     guide.replaceChildren();
@@ -75,7 +107,7 @@ export function createHud({ game, run, platform, settings, configure, toggle, re
   localize();
 
   function modal(dialog) {
-    for (const node of [title, menu, result, choice]) show(node, dialog === node);
+    for (const node of [title, menu, result, choice, confirmation]) show(node, dialog === node);
     hud.inert = Boolean(dialog);
     hud.hidden = Boolean(dialog);
     if (dialog) wind.hidden = true;
@@ -83,7 +115,11 @@ export function createHud({ game, run, platform, settings, configure, toggle, re
     if (dialog) dialog.scrollTop = 0;
     else document.activeElement?.blur();
   }
+  function labelStart() {
+    write($('start').querySelector('span'), player.floor > 1 ? t('continueRun') + ' · B' + player.floor : t('start'));
+  }
   function welcome(begin) {
+    labelStart();
     const start = $('start');
     start.onclick = begin;
     modal(title);
@@ -152,28 +188,39 @@ export function createHud({ game, run, platform, settings, configure, toggle, re
     hint.hidden = !key;
     hint.className = type;
     hint.replaceChildren();
-    if (symbol) hint.append(icon(symbol));
+    if (type && touch && ['up', 'tap', 'hold'].includes(type)) hint.append(gesture(type));
+    else if (symbol) hint.append(icon(symbol));
     if (key) hint.append(t(key));
   }
 
   function coach(foe, slots) {
     if (action.name === 'Deflect') return setHint(pad ? 'attackPad' : touch ? 'counter' : 'counterMouse', 'riposte');
-    if (foe && !seen.has('attack') && state.nextDistance < (stats.cruising ? 4.5 : 2.4) && (!foe.warning || seen.has('guard')))
-      return setHint(pad ? 'attackPad' : touch ? 'attack' : 'click', 'attack');
-    if (foe?.warning && !seen.has('guard')) return setHint(pad ? 'guardPad' : 'guard', 'guard');
-    if (foe?.warning && !seen.has('roll') && (player.floor > 1 || state.playerHp < state.maxPlayerHp))
+    const intro = player.floor === 1 && stats.kills < 2;
+    const needHit = !seen.has(intro ? 'b1-hit' : 'attack');
+    const needBlock = !seen.has(intro ? 'b1-block' : 'guard');
+    if (needBlock && (foe?.warning || (intro && foe?.active && !foe.hitPlayer)))
+      return setHint(pad ? 'guardPad' : touch ? 'guard' : 'guardMouse', 'guard', intro ? 'hold' : '');
+    if (foe && needHit && action.name !== 'Hit' && state.nextDistance < (stats.cruising ? 4.5 : 2.4))
+      return setHint(pad ? 'attackPad' : touch ? 'attack' : 'click', 'attack', intro ? 'tap' : '');
+    const teachRoll = player.floor > 1 || (stats.kills > 0 && state.playerHp < state.maxPlayerHp);
+    if (foe?.warning && !seen.has('roll') && teachRoll)
       return setHint(pad ? 'rollPad' : 'roll', 'roll');
     if ((breakLeft > 0 || foe?.blocking) && foe && !seen.has('jump'))
       return setHint(pad ? 'padJump' : touch ? 'break' : 'keyJump', 'damage');
     if (foe?.warning && foe.armored && !seen.has('parry') && action.name === 'Guard')
       return setHint(pad ? 'padParry' : touch ? 'timeParry' : 'keyParry', 'riposte');
-    if (!seen.has('move')) return setHint(pad ? 'movePad' : touch ? 'move' : 'drag', 'move', 'swipe');
+    const onward = intro && stats.kills === 1 && !seen.has('b1-next') && !state.chestOpened && idle > 0.6;
+    if (!foe && (onward || !seen.has(intro ? 'b1-move' : 'move'))) {
+      const key = pad ? 'movePad' : touch ? (onward ? 'moveAgain' : 'move') : 'drag';
+      return setHint(key, 'move', intro && touch ? 'up' : 'swipe');
+    }
     if (!seen.has('item') && !foe) {
       if (slots[0].usable && state.playerHp / state.maxPlayerHp <= 0.7) return setHint('useHerb', null, 'tip');
       if (tipLeft > 0 && tipItem === 'rage') return setHint('useRage', null, 'tip rage');
       if (tipLeft > 0 && slots[0].usable) return setHint('useHerb', null, 'tip');
     }
-    if (idle > 2.5 && !foe && !seen.has('attack')) return setHint('onward', 'move');
+    if (idle > 2.5 && !foe && needHit)
+      return setHint(pad ? 'movePad' : touch ? 'move' : 'drag', 'move', intro && touch ? 'up' : 'swipe');
     setHint('');
   }
 
@@ -231,5 +278,5 @@ export function createHud({ game, run, platform, settings, configure, toggle, re
     touch = mode === 'touch';
     localize();
   }
-  return { update, event, welcome, paused, choose, end, reset, device };
+  return { update, event, welcome, paused, dismissReset, choose, end, reset, device };
 }
