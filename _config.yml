@@ -28,3 +28,5 @@ include:
   - remnant.glb.gz
   - "v3-*.bin"
   - "v3-core-*.bin.gz"
+  - playtest
+  - "descent-*.bin"
